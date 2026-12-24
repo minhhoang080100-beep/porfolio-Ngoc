@@ -11,7 +11,7 @@ test.beforeEach(async ({ page, baseURL }) => {
     await page.route('**/*', route => {
         const request = route.request();
         const url = new URL(request.url());
-        if (request.method() !== 'GET') return route.abort();
+        if (request.method() !== 'GET' || request.resourceType() === 'font') return route.abort();
         if (url.origin === site) return route.continue();
         if (url.hostname.endsWith('.supabase.co') && url.pathname.startsWith('/rest/v1/')) {
             return route.fulfill({ json: tables[url.pathname.split('/').pop()] || [] });

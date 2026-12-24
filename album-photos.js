@@ -56,4 +56,20 @@
         'Hà Ngọc posing in a pink blouse and black skirt beside a glass door.');
 
     window.albumPhotos = photos;
+
+    const videos = new Map();
+    function addVideo(id, filename, vi, en) {
+        const path = 'album/video-' + id;
+        videos.set(base + filename, { preview: path + '.mp4', poster: path + '.webp', width: 432, height: 768, vi, en });
+    }
+    addVideo(4, '1784602999824_8055881384902.mp4',
+        'Hà Ngọc tạo dáng trong studio với áo màu kem và bốt nâu.',
+        'Hà Ngọc poses in a studio in a cream top and brown boots.');
+    addVideo(5, '1784603002536_8055881392484.mp4',
+        'Hà Ngọc mặc áo dài đỏ và cài nơ đỏ trên tóc.',
+        'Hà Ngọc wears a red áo dài and a matching hair bow.');
+    addVideo(3, '1784602997938_8055881364577.mp4',
+        'Hà Ngọc được tạo kiểu tóc trước buổi quay.',
+        'Hà Ngọc has her hair styled before filming.');
+    window.albumVideos = videos;
 })();

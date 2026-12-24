@@ -34,6 +34,7 @@ Object.assign(translations.vi, {
     links_error: 'Chưa cập nhật được liên kết video. Bạn có thể thử tải lại tại đây.',
     contact_error: 'Chưa cập nhật được thông tin liên hệ. Trang đang hiển thị thông tin đã lưu.',
     work_error: 'Chưa cập nhật được kinh nghiệm. Trang đang hiển thị danh sách đã lưu.',
+    saved_list: 'Chưa tải được dữ liệu mới. Trang đang hiển thị bản đã lưu.',
     loading: 'Đang tải nội dung…', section_error: 'Chưa tải được phần này. Bạn vẫn có thể xem các phần khác.',
     retry: 'Thử lại', empty: 'Nội dung đang được cập nhật.', open_image: 'Xem ảnh', open_video: 'Xem video',
     media_error: 'Không tải được nội dung. Bạn có thể mở tệp gốc.', media_unavailable: 'Nội dung không khả dụng.', open_file: 'Mở tệp gốc',
@@ -48,6 +49,7 @@ Object.assign(translations.en, {
     links_error: 'Video links could not be refreshed. You can retry here.',
     contact_error: 'Contact details could not be refreshed. Showing saved details.',
     work_error: 'Experience could not be refreshed. Showing the saved list.',
+    saved_list: 'Could not load the latest content. Showing the saved version.',
     loading: 'Loading content…', section_error: 'This section could not load. Other sections are still available.',
     retry: 'Try again', empty: 'Content is being updated.', open_image: 'View image', open_video: 'Watch video',
     media_error: 'This media could not load. You can open the original file.', media_unavailable: 'This media is unavailable.', open_file: 'Open original file',
@@ -197,8 +199,9 @@ function updateSectionStatus(table, state) {
     ['error', 'empty', 'loading'].forEach(name => status.classList.toggle(name, state === name));
     status.hidden = !state || (table === 'project_links' && state === 'loading');
     if (status.hidden) return;
-    const errorKey = { project_links: 'links_error', settings: 'contact_error', experience_items: 'work_error' }[table];
-    status.append(makeElement('p', '', label(state === 'error' ? errorKey || 'section_error' : state)));
+    const errorKey = { project_links: 'links_error', settings: 'contact_error', experience_items: 'work_error' }[table]
+        || (cache[table]?.length ? 'saved_list' : 'section_error');
+    status.append(makeElement('p', '', label(state === 'error' ? errorKey : state)));
     if (state === 'error') {
         const retry = makeElement('button', 'btn btn-outline', label('retry'));
         retry.type = 'button';
@@ -432,9 +435,16 @@ function renderSkills(items) {
 }
 
 function refreshVideoPlayback() {
-    const allowed = !document.hidden && !motionPreference.matches && !mediaDialog?.isOpen() && !menuDialog?.isOpen();
+    const allowed = !document.hidden && !motionPreference.matches && !navigator.connection?.saveData
+        && !mediaDialog?.isOpen() && !menuDialog?.isOpen();
     document.querySelectorAll('#albumGrid video').forEach(video => {
-        if (allowed && visibleVideos.has(video) && video.getAttribute('src')) video.play().catch(() => {});
+        const visible = visibleVideos.has(video);
+        // A poster is sufficient until the preview can actually play.
+        if (visible && (allowed || !video.poster) && !video.getAttribute('src')) {
+            video.preload = 'metadata';
+            video.src = video.dataset.src;
+        }
+        if (allowed && visible) video.play().catch(() => {});
         else video.pause();
     });
 }
@@ -442,7 +452,7 @@ function refreshVideoPlayback() {
 function labelAlbumButton(button) {
     const action = button.dataset.mediaType === 'video' ? 'open_video' : 'open_image';
     const entry = mediaByTrigger.get(button);
-    const description = entry?.alt || entry?.photo?.[currentLanguage()] || '';
+    const description = entry?.alt || entry?.preview?.[currentLanguage()] || '';
     const image = button.querySelector('img');
     if (image) image.alt = description;
     const name = label(action) + ' ' + button.dataset.number;
@@ -475,19 +485,18 @@ function renderAlbum(items) {
         videoObserver = new IntersectionObserver(entries => {
             entries.forEach(entry => {
                 const video = entry.target;
-                if (entry.isIntersecting) {
-                    visibleVideos.add(video);
-                    if (!video.getAttribute('src')) { video.preload = 'metadata'; video.src = video.dataset.src; }
-                } else visibleVideos.delete(video);
+                if (entry.isIntersecting) visibleVideos.add(video);
+                else visibleVideos.delete(video);
             });
             refreshVideoPlayback();
         }, { threshold: 0.1 });
     }
+    const fromBackup = items === window.PortfolioBackup?.album_items;
     const mediaItems = items.filter(item => item.type !== 'text_link');
     mediaItems.forEach(item => {
         const isVideo = item.type === 'video';
         const url = mediaUrl(item.url);
-        const photo = !isVideo && window.albumPhotos?.get(url);
+        const preview = (isVideo ? window.albumVideos : window.albumPhotos)?.get(url);
         const alt = typeof item.alt_text === 'string' ? item.alt_text.trim() : '';
         const card = makeElement('div', 'masonry-item skeleton');
         card.dataset.category = item.category || 'all';
@@ -511,7 +520,15 @@ function renderAlbum(items) {
             if (isVideo) { videoObserver?.unobserve(media); visibleVideos.delete(media); media.pause(); }
         };
         media.addEventListener('error', () => {
-            if (!photo) return failed();
+            if (!preview) return failed();
+            if (isVideo) {
+                // Keep the still and the original link if the browser cannot play the preview.
+                videoObserver?.unobserve(media);
+                visibleVideos.delete(media);
+                media.removeAttribute('src');
+                media.load();
+                return;
+            }
             // If a preview is missing, retry once with the full-size image.
             media.addEventListener('error', failed, { once: true });
             media.src = url;
@@ -521,16 +538,20 @@ function renderAlbum(items) {
             media.loop = true;
             media.playsInline = true;
             media.preload = 'none';
-            media.dataset.src = url;
+            media.dataset.src = preview?.preview || url;
             media.setAttribute('aria-hidden', 'true');
             media.addEventListener('loadeddata', loaded, { once: true });
             media.addEventListener('loadedmetadata', loaded, { once: true });
-            const poster = mediaUrl(item.poster_url || item.thumbnail_url);
+            const poster = mediaUrl(item.poster_url || item.thumbnail_url) || preview?.poster;
             if (poster) media.poster = poster;
+            if (preview) {
+                media.style.aspectRatio = preview.width + ' / ' + preview.height;
+                loaded();
+            }
         } else {
             media.loading = 'lazy';
             media.decoding = 'async';
-            if (photo) card.style.aspectRatio = photo.width + ' / ' + photo.height;
+            if (preview) card.style.aspectRatio = preview.width + ' / ' + preview.height;
             media.addEventListener('load', loaded, { once: true });
         }
         button.append(media);
@@ -538,10 +559,13 @@ function renderAlbum(items) {
         grid.append(card);
         if (!url) { failed(); button.disabled = true; }
         else {
-            mediaByTrigger.set(button, { url, type: card.dataset.type, trigger: button, alt, photo });
-            button.addEventListener('click', () => openMedia(url, isVideo ? 'video' : 'image', button));
+            const local = fromBackup && preview && mediaUrl(preview.preview);
+            const entry = { url: local || url, original: local ? url : null, type: card.dataset.type, trigger: button, alt, preview };
+            mediaByTrigger.set(button, entry);
+            button.addEventListener('click', () => openMedia(entry.url, entry.type, button));
             if (isVideo && videoObserver) videoObserver.observe(media);
-            else { if (isVideo) media.preload = 'metadata'; media.src = photo?.preview || url; }
+            else if (!isVideo) media.src = preview?.preview || url;
+            else if (!media.poster) { media.preload = 'metadata'; media.src = url; }
         }
     });
     syncGalleryOrder();
@@ -565,8 +589,10 @@ function thumbnailBounds(trigger) {
     const image = trigger?.querySelector('img');
     if (!trigger?.isConnected || !image?.complete || !image.naturalWidth) return null;
     const rect = trigger.getBoundingClientRect();
-    // Avoid flying an image to an off-screen destination after gallery navigation.
-    if (rect.width <= 0 || rect.height <= 0 || rect.top < 0 || rect.bottom > window.innerHeight || rect.left < 0 || rect.right > window.innerWidth) return null;
+    // Scroll offsets round to pixels while layout bounds can be fractional.
+    // Ignore rounding at the edges but never animate to an off-screen photo.
+    if (rect.width <= 0 || rect.height <= 0 || Math.round(rect.top) < 0 || Math.round(rect.left) < 0
+        || Math.round(rect.bottom) > window.innerHeight || Math.round(rect.right) > window.innerWidth) return null;
     return rect;
 }
 
@@ -690,7 +716,15 @@ function clearModalMedia({ preserveMotion = false } = {}) {
         if (!node) return;
         node.style.display = 'none';
         if (id === 'modalVideo') node.pause();
-        node.removeAttribute('src');
+        if (id === 'modalPdf' && node.hasAttribute('src')) {
+            // Reset the iframe while detached. Navigating an attached frame
+            // to about:blank would create another browser history entry.
+            const parent = node.parentElement;
+            const next = node.nextSibling;
+            node.remove();
+            node.removeAttribute('src');
+            parent.insertBefore(node, next);
+        } else node.removeAttribute('src');
         if (id === 'modalVideo') node.load();
     });
     const status = document.getElementById('modalStatus');
@@ -719,47 +753,74 @@ function updateMediaNavigation() {
     }
 }
 
-// One history entry per visit to the viewer. Swiping replaces that entry so
-// Back returns to the page in a single step, at the original scroll position.
-let returningToPage = false;
-let galleryOrigin = null;
-function recordGalleryItem() {
-    if (activeMediaIndex < 0) return;
-    if (!mediaDialog.isOpen()) {
-        galleryOrigin = { trigger: activeMediaTrigger, y: window.scrollY, url: location.href };
-    }
-    if (returningToPage) return;
-    const id = activeMediaTrigger?.closest('.masonry-item')?.dataset.id;
-    if (!id || history.state?.galleryItem === id) return;
-    const state = { ...history.state, galleryItem: id };
+// The menu, CV and gallery share one history entry. Switching from the menu
+// to the CV or swiping through photos must still take just one Back to close.
+let dialogVisit = null;
+let closingVisit = null;
+function recordDialog(kind, trigger, galleryItem = null) {
+    dialogVisit ??= { trigger, y: window.scrollY, url: location.href };
+    dialogVisit.kind = kind;
+    dialogVisit.galleryItem = galleryItem;
+    const current = history.state;
+    if (closingVisit || (current?.portfolioDialog === kind && current.galleryItem === galleryItem)) return;
+    const state = { ...current, portfolioDialog: kind, galleryItem };
+    if (kind === 'cv') state.contactCV = Boolean(trigger?.closest('#contactInfo'));
     try {
-        if (history.state?.galleryItem) history.replaceState(state, '');
+        if (current?.portfolioDialog) history.replaceState(state, '');
         else history.pushState(state, '');
-    } catch (_) { /* The viewer also works when the host restricts history changes. */ }
+    } catch (_) { /* Dialogs still work when the host restricts history changes. */ }
 }
 
-function restoreGalleryFromHistory(event) {
-    if (returningToPage) {
-        returningToPage = false;
-        // A second photo may have opened before the previous close completed.
-        if (mediaDialog.isOpen()) return recordGalleryItem();
+function finishDialog(kind) {
+    if (dialogVisit?.kind !== kind) return;
+    const visit = dialogVisit;
+    dialogVisit = null;
+    // The close button and Escape should consume the entry too.
+    if (!closingVisit && history.state?.portfolioDialog === kind) {
+        closingVisit = visit;
+        history.back();
     }
-    const id = event.state?.galleryItem;
-    if (!id) {
-        if (activeMediaIndex >= 0) mediaDialog.close();
-        const origin = galleryOrigin;
-        galleryOrigin = null;
-        // Browsers may restore the #album anchor after popstate, overriding
-        // both the current scroll offset and the dialog's focus restoration.
-        if (origin) window.requestAnimationFrame(() => {
-            if (mediaDialog.isOpen() || location.href !== origin.url || !origin.trigger.isConnected) return;
-            window.scrollTo({ top: origin.y, behavior: 'instant' });
-            if (document.activeElement === document.body) origin.trigger.focus({ preventScroll: true });
-        });
+}
+
+function restoreDialogFromHistory(event) {
+    if (closingVisit && dialogVisit) {
+        // Another dialog opened while the previous history.back() was pending.
+        closingVisit = null;
+        return recordDialog(dialogVisit.kind, dialogVisit.trigger, dialogVisit.galleryItem);
+    }
+    const origin = closingVisit || dialogVisit;
+    closingVisit = null;
+    const kind = event.state?.portfolioDialog;
+    if (kind === 'gallery') {
+        const entry = galleryEntries.find(item => item.trigger.closest('.masonry-item')?.dataset.id === event.state.galleryItem);
+        if (entry) openMedia(entry.url, entry.type, entry.trigger);
         return;
     }
-    const entry = galleryEntries.find(item => item.trigger.closest('.masonry-item')?.dataset.id === id);
-    if (entry) openMedia(entry.url, entry.type, entry.trigger);
+    if (kind === 'cv') {
+        const container = event.state.contactCV ? '#contactInfo' : window.innerWidth <= 1040 ? '.mobile-menu' : '.nav-links';
+        const link = document.querySelector(container + ' [data-cv-link]');
+        if (link) openMedia(link.href, 'pdf', link);
+        return;
+    }
+    if (kind === 'menu') {
+        if (window.innerWidth <= 1040 && !menuDialog?.isOpen()) document.querySelector('.hamburger')?.click();
+        return;
+    }
+    if (!origin) return;
+    menuDialog?.close();
+    mediaDialog?.close();
+    // Browsers may restore an anchor after popstate, overriding scroll and focus.
+    window.requestAnimationFrame(() => {
+        if (dialogVisit || location.href !== origin.url) return;
+        if (origin.destination) {
+            location.assign(origin.destination);
+            return;
+        }
+        // Cancel a pending smooth anchor scroll even if its first frame has
+        // not moved yet.
+        window.scrollTo({ top: origin.y, behavior: 'instant' });
+        if (document.activeElement === document.body && origin.trigger?.isConnected) origin.trigger.focus({ preventScroll: true });
+    });
 }
 
 function openMedia(value, type, trigger, direction = 0) {
@@ -773,15 +834,21 @@ function openMedia(value, type, trigger, direction = 0) {
     document.querySelector('#mediaModal .modal-body').dataset.mediaType = type;
     node.style.display = 'block';
     node.src = url;
+    const entry = mediaByTrigger.get(trigger);
     if (type === 'image') {
-        const entry = mediaByTrigger.get(trigger);
-        node.alt = entry?.alt || entry?.photo?.[currentLanguage()] || '';
+        node.alt = entry?.alt || entry?.preview?.[currentLanguage()] || '';
         showPendingPhoto(node, trigger);
     }
     const download = document.getElementById('modalDownload');
-    if (download) { download.href = url; download.textContent = label('open_file'); download.hidden = type !== 'pdf'; }
+    if (download) {
+        download.href = entry?.original || url;
+        download.textContent = label('open_file');
+        download.hidden = type !== 'pdf' && !entry?.original;
+    }
     activeMediaIndex = galleryEntries.findIndex(entry => entry.trigger === trigger && entry.url === url && entry.type === type);
-    recordGalleryItem();
+    if (type === 'pdf') recordDialog('cv', trigger);
+    else if (activeMediaIndex >= 0) recordDialog('gallery', trigger, trigger.closest('.masonry-item')?.dataset.id);
+    if (menuDialog?.isOpen()) menuDialog.close();
     updateMediaNavigation();
     const source = trigger?.closest('[hidden], [inert]') ? document.querySelector('.hamburger') : trigger;
     mediaDialog.open(source);
@@ -945,7 +1012,7 @@ function followInitialSection(loading) {
         if (link && !event.defaultPrevented && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
             hash = link.hash;
         }
-    }, options);
+    }, { ...options, capture: true });
     const align = () => {
         if (!hash || hash !== location.hash || mediaDialog?.isOpen()) return;
         const section = document.getElementById(hash.slice(1));
@@ -974,19 +1041,14 @@ function initializePortfolio() {
         mediaDialog = portfolio.createDialog(modal, {
             display: 'grid', canClose: animateMediaClose,
             onClose: () => {
-                // A button or Escape must also consume the entry. A browser
-                // Back has already moved off it by the time popstate runs.
-                if (activeMediaIndex >= 0 && history.state?.galleryItem && !returningToPage) {
-                    returningToPage = true;
-                    history.back();
-                }
+                finishDialog(activeMediaIndex >= 0 ? 'gallery' : 'cv');
                 activeMediaIndex = -1;
                 activeMediaTrigger = null;
                 clearModalMedia({ preserveMotion: true });
                 refreshVideoPlayback();
             }
         });
-        window.addEventListener('popstate', restoreGalleryFromHistory);
+        window.addEventListener('popstate', restoreDialogFromHistory);
         modal.querySelector('.modal-close')?.addEventListener('click', () => mediaDialog.close());
         modal.addEventListener('click', event => {
             if (event.target.classList.contains('modal-body') && performance.now() < ignoreMediaBackdropClickUntil) return;
@@ -1059,16 +1121,27 @@ function initializePortfolio() {
     const toggle = document.querySelector('.hamburger');
     if (menu && toggle) {
         menuDialog = portfolio.createDialog(menu, { display: 'flex', onClose: () => {
+            finishDialog('menu');
             menu.classList.remove('active'); menu.hidden = true; menu.inert = true; toggle.setAttribute('aria-expanded', 'false'); refreshVideoPlayback();
         } });
         toggle.addEventListener('click', () => {
             if (menuDialog.isOpen()) { menuDialog.close(); return; }
+            recordDialog('menu', toggle);
             menu.hidden = false; menu.inert = false; menu.classList.add('active');
             toggle.setAttribute('aria-expanded', 'true'); menuDialog.open(toggle);
             refreshVideoPlayback();
         });
         menu.querySelector('.close-menu')?.addEventListener('click', () => menuDialog.close());
-        menu.querySelectorAll('.mobile-link').forEach(link => link.addEventListener('click', () => menuDialog.close()));
+        menu.querySelectorAll('.mobile-link[href^="#"]').forEach(link => link.addEventListener('click', event => {
+            if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+            if (history.state?.portfolioDialog === 'menu' && dialogVisit) {
+                // Navigate only after Back consumes the menu, so it cannot reopen
+                // when returning from the destination.
+                event.preventDefault();
+                dialogVisit.destination = link.hash;
+            }
+            menuDialog.close();
+        }));
         window.addEventListener('resize', () => { if (window.innerWidth > 1040) menuDialog.close(); });
     }
     const themeSwitch = document.getElementById('theme-switch');

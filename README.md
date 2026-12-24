@@ -34,15 +34,15 @@ Các bài kiểm thử trình duyệt chặn toàn bộ request tới Supabase v
 
 Website chính thức ở [portfolio-ngoc.vercel.app](https://portfolio-ngoc.vercel.app/). Tên dự án trong Vercel là `porfolio-ngoc`. Dùng tên miền có chữ **t** trong các đường dẫn chia sẻ, canonical và Open Graph.
 
-`vercel.json` cấu hình build bằng `npm run build` và xuất bản `dist/`, giữ clean URL `/admin`. Có thể host `dist/` trên máy chủ tĩnh khác; cần hỗ trợ các MIME type ảnh, MP4, PDF và ánh xạ `/admin` sang `admin.html` nếu muốn URL tương tự. Font chữ Google Fonts và Font Awesome vẫn dùng URL stylesheet hiện có.
+`vercel.json` cấu hình build bằng `npm run build` và xuất bản `dist/`, giữ clean URL `/admin`. Nếu dùng máy chủ tĩnh khác, cấu hình MIME cho ảnh, MP4, PDF và phông chữ WOFF2, TTF, đồng thời ánh xạ `/admin` sang `admin.html`. Trang chủ và trang chỉnh sửa tải Outfit và Font Awesome từ `vendor/` cùng tên miền. Bản build lấy phông chữ và giấy phép từ các gói đã khóa phiên bản trong `package-lock.json`.
 
 **Các phần chính**
 
 | File | Vai trò |
 | --- | --- |
 | `portfolio-core.js` | Cấu hình Supabase/bucket, kiểm tra URL, xử lý text và dialog có focus/Escape |
-| `portfolio-backup.js` | Bản dự phòng công khai của liên hệ, thẻ kinh nghiệm và liên kết video |
-| `album-photos.js`, `album/` | Mô tả ảnh song ngữ và ảnh xem trước WebP cho 16 ảnh hiện có |
+| `portfolio-backup.js` | Bản dự phòng công khai của liên hệ, kinh nghiệm, liên kết video, kỹ năng và thứ tự Album |
+| `album-photos.js`, `album/` | Mô tả song ngữ, 16 ảnh xem trước, 3 ảnh bìa và 3 video xem trước |
 | `main.js` | Tải từng phần độc lập, render nội dung, ngôn ngữ/theme, menu và xem media |
 | `admin-mode.js` | Editor, lưu/xóa/sắp xếp và upload với kiểm tra lỗi |
 | `index.html`, `style.css` | Cấu trúc, responsive, trạng thái tải/lỗi/rỗng và giao diện |
@@ -63,7 +63,8 @@ Website chính thức ở [portfolio-ngoc.vercel.app](https://portfolio-ngoc.ver
 - Ngôn ngữ ban đầu theo thứ tự ưu tiên của trình duyệt. Lựa chọn tiếng Việt hoặc tiếng Anh của khách được giữ cho lần sau.
 - Truy vấn video dự án và truy vấn ảnh, video Album dùng bộ lọc riêng trên cùng bảng `album_items`. Khi truy vấn lỗi, trang giữ kết quả đã tải trong phiên. Nếu lần đầu tải thất bại, trang dùng `portfolio-backup.js` cho các mục có bản dự phòng. Dữ liệu trả về thành công, kể cả danh sách trống, luôn được ưu tiên. Cập nhật cả bản dự phòng khi thay đổi hoặc gỡ thông tin công khai.
 - Trang hiển thị video trùng của MENOW và Freelance một lần trong nhóm MENOW. Hai Shorts `p8PLdYYSVJs` và `dS_h2QjO4dg` trả về trạng thái không khả dụng nên tạm ẩn. Thay URL trong trình chỉnh sửa để hiển thị video khác, hoặc bỏ ID khỏi `unavailableShorts` nếu video cũ công khai trở lại.
-- Ảnh đại diện hiện tại dùng `hero-current.webp`. Ảnh Album có URL khớp với `album-photos.js` dùng ảnh thu nhỏ, bấm vào để xem ảnh gốc. URL mới dùng ảnh mới trực tiếp. Để gỡ hẳn ảnh khỏi bản phát hành, xóa bản thu nhỏ tương ứng, mục trong `album-photos.js` và đường dẫn trong `scripts/build.mjs`, sau đó dựng lại trang.
+- Ảnh đại diện hiện tại dùng `hero-current.webp`. Album dùng bản xem trước khi URL gốc khớp với `album-photos.js`. Video trong lưới dùng ảnh bìa WebP và bản MP4 432 × 768 không có âm thanh. Người dùng bật chế độ giảm chuyển động hoặc tiết kiệm dữ liệu chỉ thấy ảnh bìa khi trình duyệt báo chế độ này. Khi bấm vào ảnh hoặc video, trang mở tệp gốc. Nếu lần đầu tải danh sách Album thất bại, trình xem dùng bản cục bộ và có thêm liên kết mở tệp gốc.
+- Khi thay hoặc gỡ nội dung Album, cập nhật `portfolio-backup.js`, các mục trong `album-photos.js`, tệp trong `album/` và danh sách phát hành trong `scripts/build.mjs` rồi dựng lại trang. URL mới vẫn dùng tệp gốc cho đến khi có bản xem trước khớp URL.
 - Phần Kinh nghiệm dùng chung một lưới thẻ cho công việc và dự án. Hai thẻ EyesPlus Media và VFC nằm trong `index.html`. Nếu Supabase có thẻ cùng tên, trang ưu tiên thẻ đó và các liên kết video theo ID. Với thứ tự ban đầu, SVM Media và SJC Trường Hoàng đứng trước các nhóm video. Khi sắp xếp lại các nhóm trong trình chỉnh sửa, trang dùng thứ tự đã lưu.
 - Trang và trình chỉnh sửa dùng phần giới thiệu tiếng Việt, tiếng Anh và chức danh đã lưu trong `settings`. Trong lúc chờ tải hoặc khi thiếu dữ liệu, trang dùng phần giới thiệu tiếng Việt và chức danh trong `index.html`, bản tiếng Anh trong `portfolio-core.js`. Khi sửa lời giới thiệu, cập nhật cả bản mặc định tương ứng để các nút bên dưới giữ nguyên vị trí khi dữ liệu tải xong. Hàm `profileSettings` chỉ thay đường dẫn PDF cũ bằng tệp CV đóng gói.
 - `projectDetails` và `skillDetails` trong `main.js` bổ sung nội dung theo CV cho các nhóm dự án và thẻ kỹ năng mặc định. Bản web không tự ghi lại dữ liệu khi tải trang. Trường năm trên thẻ dự án vẫn ẩn. Khi thiếu bản dịch, vai trò và mô tả kỹ năng hiển thị nội dung ở ngôn ngữ còn lại.

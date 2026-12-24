@@ -10,6 +10,7 @@ const directory = built ? output : root;
 const types = {
     '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
     '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8',
+    '.woff2': 'font/woff2', '.ttf': 'font/ttf',
     '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png',
     '.webp': 'image/webp', '.pdf': 'application/pdf', '.mp4': 'video/mp4'
 };

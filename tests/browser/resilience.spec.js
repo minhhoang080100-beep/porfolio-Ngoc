@@ -5,6 +5,71 @@ function section(table, url) {
     return table === 'album_items' && url.searchParams.get('type') === 'eq.text_link' ? 'project_links' : table;
 }
 
+async function offlineSkillsAndAlbum(page, data) {
+    const failing = new Set(['skill_items', 'album_items']);
+    const errors = await mockData(page, {
+        tables: data,
+        async handle(route, table, request, url) {
+            if (!failing.has(section(table, url)) && !url.pathname.startsWith('/storage/')) return false;
+            await route.fulfill({ status: 503 });
+            return true;
+        }
+    });
+    return { errors, failing };
+}
+
+test('saved skills and local album previews survive an outage, then successful empty lists take priority', async ({ page }) => {
+    const { errors, failing } = await offlineSkillsAndAlbum(page, { ...tables, skill_items: [], album_items: [] });
+    await page.goto('/');
+    await expect(page.locator('#status-skill_items button')).toBeVisible();
+    await expect(page.locator('#status-album_items button')).toBeVisible();
+    const skills = page.locator('#skillsGrid h3');
+    await expect(skills).toHaveText(['Video production', 'Editing & design', 'Scriptwriting', 'Hosting & acting']);
+    await page.locator('#lang-switch').click();
+    await expect(skills).toHaveText(['Sản xuất video', 'Dựng phim và thiết kế', 'Viết kịch bản', 'Dẫn kênh và diễn xuất']);
+    const images = page.locator('#albumGrid [data-media-type="image"] img');
+    await expect(images).toHaveCount(16);
+    await expect(page.locator('#albumGrid video')).toHaveCount(3);
+    expect(await images.evaluateAll(async nodes => {
+        for (const image of nodes) image.loading = 'eager';
+        await Promise.all(nodes.map(image => image.decode()));
+        return nodes.every(image => new URL(image.src).origin === location.origin && image.naturalWidth > 0 && image.alt);
+    })).toBe(true);
+    await page.locator('#albumGrid .album-open').first().click();
+    await expect(page.locator('#modalImg')).toBeVisible();
+    await expect(page.locator('#modalImg')).toHaveAttribute('src', /album\/1\.webp$/);
+    await expect.poll(() => page.locator('#modalImg').evaluate(img => img.naturalWidth)).toBe(720);
+    await expect(page.locator('#modalDownload')).toHaveAttribute('href', /\/media\/1784602995010_1\.jpg$/);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#mediaModal')).toBeHidden();
+    failing.clear();
+    await page.locator('#status-skill_items button').click();
+    await expect(skills).toHaveCount(0);
+    await expect(page.locator('#status-skill_items')).toHaveClass(/empty/);
+    await expect(page.locator('#albumGrid .album-open')).toHaveCount(19);
+    await page.locator('#status-album_items button').click();
+    await expect(page.locator('#albumGrid .album-open')).toHaveCount(0);
+    await expect(page.locator('#status-album_items')).toHaveClass(/empty/);
+    expect(errors).toEqual([]);
+});
+
+test('saved skills and album items cannot be edited until their own refresh succeeds', async ({ page }) => {
+    const { errors, failing } = await offlineSkillsAndAlbum(page, tables);
+    await login(page);
+    const edit = page.locator('#skillsGrid .admin-item-edit').first();
+    const remove = page.locator('#albumGrid .admin-item-delete').first();
+    await expect(edit).toBeDisabled();
+    await expect(remove).toBeDisabled();
+    failing.clear();
+    await page.locator('#status-skill_items button').click();
+    await expect(edit).toBeEnabled();
+    await expect(remove).toBeDisabled();
+    await page.locator('#status-album_items button').click();
+    await expect(remove).toBeEnabled();
+    await expect(page.locator('#albumGrid .album-open')).toHaveCount(2);
+    expect(errors).toEqual([]);
+});
+
 test('an unavailable album does not block projects or reload them on retry', async ({ page }) => {
     let fail = true;
     let projectReads = 0;

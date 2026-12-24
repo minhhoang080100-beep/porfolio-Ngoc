@@ -15,7 +15,7 @@
     --footer-bg: #2b2a2a;
     --footer-text: #ffffff;
     --transition: all 0.3s ease-in-out;
-    --font-main: 'Outfit', sans-serif;
+    --font-main: 'Outfit Variable', sans-serif;
 }
 
 [data-theme="dark"] {
@@ -750,7 +750,7 @@ h1, h2, h3, h4 {
 
 .masonry-item::after {
     content: '\f00e';
-    font-family: 'Font Awesome 5 Free';
+    font-family: 'Font Awesome 6 Free';
     font-weight: 900;
     position: absolute;
     top: 50%;
