@@ -649,8 +649,40 @@ function animateMediaClose() {
     return true;
 }
 
+function showPendingPhoto(image, trigger) {
+    if (image.complete && image.naturalWidth) return;
+    const thumbnail = trigger?.querySelector('img');
+    const src = thumbnail?.currentSrc || thumbnail?.src;
+    if (src && src !== image.src) {
+        const preview = makeElement('img', 'modal-content');
+        preview.id = 'modalPreview';
+        preview.alt = image.alt;
+        preview.draggable = false;
+        preview.addEventListener('error', () => preview.remove(), { once: true });
+        preview.src = src;
+        image.before(preview);
+    }
+    image.hidden = true;
+    const status = document.getElementById('modalStatus');
+    status.dataset.i18n = 'loading';
+    status.textContent = label('loading');
+    status.hidden = false;
+}
+
+function clearPendingPhoto() {
+    const image = document.getElementById('modalImg');
+    if (!image?.hidden) return;
+    image.hidden = false;
+    document.getElementById('modalPreview')?.remove();
+    const status = document.getElementById('modalStatus');
+    status.hidden = true;
+    status.dataset.i18n = 'media_error';
+    status.textContent = label('media_error');
+}
+
 function clearModalMedia({ preserveMotion = false } = {}) {
     if (!preserveMotion) stopMediaMotion();
+    clearPendingPhoto();
     mediaSwipe = null;
     document.querySelector('#mediaModal .modal-body')?.removeAttribute('data-media-type');
     ['modalImg', 'modalVideo', 'modalPdf'].forEach(id => {
@@ -687,6 +719,49 @@ function updateMediaNavigation() {
     }
 }
 
+// One history entry per visit to the viewer. Swiping replaces that entry so
+// Back returns to the page in a single step, at the original scroll position.
+let returningToPage = false;
+let galleryOrigin = null;
+function recordGalleryItem() {
+    if (activeMediaIndex < 0) return;
+    if (!mediaDialog.isOpen()) {
+        galleryOrigin = { trigger: activeMediaTrigger, y: window.scrollY, url: location.href };
+    }
+    if (returningToPage) return;
+    const id = activeMediaTrigger?.closest('.masonry-item')?.dataset.id;
+    if (!id || history.state?.galleryItem === id) return;
+    const state = { ...history.state, galleryItem: id };
+    try {
+        if (history.state?.galleryItem) history.replaceState(state, '');
+        else history.pushState(state, '');
+    } catch (_) { /* The viewer also works when the host restricts history changes. */ }
+}
+
+function restoreGalleryFromHistory(event) {
+    if (returningToPage) {
+        returningToPage = false;
+        // A second photo may have opened before the previous close completed.
+        if (mediaDialog.isOpen()) return recordGalleryItem();
+    }
+    const id = event.state?.galleryItem;
+    if (!id) {
+        if (activeMediaIndex >= 0) mediaDialog.close();
+        const origin = galleryOrigin;
+        galleryOrigin = null;
+        // Browsers may restore the #album anchor after popstate, overriding
+        // both the current scroll offset and the dialog's focus restoration.
+        if (origin) window.requestAnimationFrame(() => {
+            if (mediaDialog.isOpen() || location.href !== origin.url || !origin.trigger.isConnected) return;
+            window.scrollTo({ top: origin.y, behavior: 'instant' });
+            if (document.activeElement === document.body) origin.trigger.focus({ preventScroll: true });
+        });
+        return;
+    }
+    const entry = galleryEntries.find(item => item.trigger.closest('.masonry-item')?.dataset.id === id);
+    if (entry) openMedia(entry.url, entry.type, entry.trigger);
+}
+
 function openMedia(value, type, trigger, direction = 0) {
     const url = mediaUrl(value);
     if (!url || !mediaDialog) return;
@@ -701,10 +776,12 @@ function openMedia(value, type, trigger, direction = 0) {
     if (type === 'image') {
         const entry = mediaByTrigger.get(trigger);
         node.alt = entry?.alt || entry?.photo?.[currentLanguage()] || '';
+        showPendingPhoto(node, trigger);
     }
     const download = document.getElementById('modalDownload');
     if (download) { download.href = url; download.textContent = label('open_file'); download.hidden = type !== 'pdf'; }
     activeMediaIndex = galleryEntries.findIndex(entry => entry.trigger === trigger && entry.url === url && entry.type === type);
+    recordGalleryItem();
     updateMediaNavigation();
     const source = trigger?.closest('[hidden], [inert]') ? document.querySelector('.hamburger') : trigger;
     mediaDialog.open(source);
@@ -853,6 +930,39 @@ async function fetchDynamicData(selectedTables = tables) {
     return detail;
 }
 
+// A smooth anchor jump can end at the old coordinates if content loads mid-scroll.
+// Only follow the requested section during initial loading and until the next input.
+function followInitialSection(loading) {
+    const listeners = new AbortController();
+    const options = { signal: listeners.signal, passive: true };
+    let hash = location.hash;
+    const cancel = () => { hash = ''; };
+    for (const event of ['wheel', 'touchstart', 'pointerdown', 'keydown']) {
+        window.addEventListener(event, cancel, options);
+    }
+    document.addEventListener('click', event => {
+        const link = event.target.closest('a[href^="#"]');
+        if (link && !event.defaultPrevented && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+            hash = link.hash;
+        }
+    }, options);
+    const align = () => {
+        if (!hash || hash !== location.hash || mediaDialog?.isOpen()) return;
+        const section = document.getElementById(hash.slice(1));
+        if (section?.matches('main > section')) section.scrollIntoView({ behavior: 'instant', block: 'start' });
+    };
+    const observer = window.ResizeObserver && new ResizeObserver(align);
+    observer?.observe(document.querySelector('main'));
+    loading.finally(() => {
+        observer?.disconnect();
+        // Let the browser apply the last pending smooth-scroll frame first.
+        window.requestAnimationFrame(() => {
+            listeners.abort();
+            align();
+        });
+    });
+}
+
 function initializePortfolio() {
     // Keep the Vietnamese résumé readable in the HTML, even before scripts load.
     document.querySelectorAll('main [data-en]:not([data-vi])').forEach(node => {
@@ -863,8 +973,20 @@ function initializePortfolio() {
     if (modal) {
         mediaDialog = portfolio.createDialog(modal, {
             display: 'grid', canClose: animateMediaClose,
-            onClose: () => { activeMediaIndex = -1; activeMediaTrigger = null; clearModalMedia({ preserveMotion: true }); refreshVideoPlayback(); }
+            onClose: () => {
+                // A button or Escape must also consume the entry. A browser
+                // Back has already moved off it by the time popstate runs.
+                if (activeMediaIndex >= 0 && history.state?.galleryItem && !returningToPage) {
+                    returningToPage = true;
+                    history.back();
+                }
+                activeMediaIndex = -1;
+                activeMediaTrigger = null;
+                clearModalMedia({ preserveMotion: true });
+                refreshVideoPlayback();
+            }
         });
+        window.addEventListener('popstate', restoreGalleryFromHistory);
         modal.querySelector('.modal-close')?.addEventListener('click', () => mediaDialog.close());
         modal.addEventListener('click', event => {
             if (event.target.classList.contains('modal-body') && performance.now() < ignoreMediaBackdropClickUntil) return;
@@ -910,7 +1032,11 @@ function initializePortfolio() {
         });
         modal.append(controls);
         const modalImage = document.getElementById('modalImg');
-        if (modalImage) modalImage.draggable = false;
+        if (modalImage) {
+            modalImage.draggable = false;
+            // Reveal the original before the animation measures its bounds.
+            modalImage.addEventListener('load', clearPendingPhoto);
+        }
         installMediaSwipe(body);
         document.addEventListener('keydown', event => {
             if (!mediaDialog.isOpen() || event.target.matches?.('video,audio,iframe,input,textarea,select') || event.altKey || event.ctrlKey || event.metaKey) return;
@@ -922,6 +1048,7 @@ function initializePortfolio() {
         ['modalImg', 'modalVideo', 'modalPdf'].forEach(id => document.getElementById(id)?.addEventListener('error', event => {
             if (!event.currentTarget.getAttribute('src')) return;
             stopMediaMotion();
+            clearPendingPhoto();
             event.currentTarget.style.display = 'none';
             status.hidden = false;
             const download = document.getElementById('modalDownload');
@@ -994,7 +1121,7 @@ function initializePortfolio() {
     const title = document.getElementById('typewriter');
     if (title && !title.textContent.trim()) title.textContent = 'HÀ NGỌC';
     renderSettings([]);
-    fetchDynamicData();
+    followInitialSection(fetchDynamicData());
     try {
         if (sessionStorage.getItem('adminMode') === 'true') loadAdminTools();
     } catch (_) { /* Public view also works with browser storage disabled. */ }

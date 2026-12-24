@@ -893,7 +893,18 @@ html:has(#mediaModal[aria-hidden="false"]) { background-color: #171717; }
 }
 
 /* The image viewer uses a cancellable thumbnail-to-image transition. */
-#modalImg { animation: none; }
+#modalImg, #modalPreview { animation: none; }
+#modalStatus[data-i18n="loading"] {
+    position: absolute;
+    top: 0;
+    left: 1rem;
+    max-width: calc(100% - 90px);
+    min-height: var(--modal-toolbar-height);
+    padding: 0;
+    background: transparent;
+    color: #eee;
+    font-size: 0.875rem;
+}
 .media-morph {
     position: fixed;
     z-index: 10011;

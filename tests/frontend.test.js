@@ -284,10 +284,16 @@ test('video errors expose an original link and navigating clears the failed stat
     assert.equal(app.doc.getElementById('modalDownload').hidden, false);
     assert.equal(app.doc.getElementById('modalDownload').href, 'https://media.example/clip.mp4');
     app.doc.getElementById('modalNext').click();
-    assert.equal(app.doc.getElementById('modalStatus').hidden, true);
+    const status = app.doc.getElementById('modalStatus');
+    const image = app.doc.getElementById('modalImg');
+    assert.equal(status.dataset.i18n, 'loading');
+    assert.equal(status.hidden, false);
     assert.equal(app.doc.getElementById('modalDownload').hidden, true);
     assert.equal(app.doc.getElementById('modalCounter').textContent, '02 / 02');
-    assert.equal(app.doc.getElementById('modalImg').src, 'https://media.example/photo.jpg');
+    assert.equal(image.src, 'https://media.example/photo.jpg');
+    image.dispatchEvent(new app.w.Event('load'));
+    assert.equal(status.hidden, true);
+    assert.equal(image.hidden, false);
 });
 
 test('video previews load on intersection and pause for dialogs, hidden tabs, and reduced motion', async t => {

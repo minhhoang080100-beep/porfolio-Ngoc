@@ -8,10 +8,10 @@
         mediaBucket: 'media'
     });
 
-    // Original copy for the hero while the saved settings load.
+    // Read the static hero once, before language changes or saved settings replace it.
     const profile = Object.freeze({
-        hero_subtitle: 'DIGITAL CREATOR & TALENT',
-        intro_vi: 'Xin chào, tôi là Hà Ngọc — một Digital Creator, VJ và Diễn viên tự do. Sứ mệnh của tôi là thổi hồn vào những câu chuyện thương hiệu, đưa chúng đến gần hơn với khán giả một cách tự nhiên và sáng tạo nhất. Bằng tư duy nhạy bén và sự tự tin trước ống kính, tôi có thể đảm nhiệm trọn gói các dự án Social Media — từ khâu lên ý tưởng, viết kịch bản cho đến trực tiếp diễn xuất. Tôi luôn đặt sự chuyên nghiệp và tinh thần linh hoạt lên hàng đầu trong mỗi lần hợp tác.',
+        hero_subtitle: document.querySelector('[data-i18n="hero_subtitle"]')?.textContent.trim() || '',
+        intro_vi: document.querySelector('[data-i18n="hero_intro"]')?.textContent.trim() || '',
         intro_en: 'Hi, I\'m Hà Ngọc — a Digital Creator, VJ, and freelance Actress. My passion lies in breathing life into brand stories, connecting them with audiences in the most natural and creative ways. Combining a sharp mindset for content with confidence on camera, I can handle end-to-end Social Media projects — from brainstorming and scripting to on-screen performance. Professionalism and adaptability are the core values I bring to every collaboration.',
         cv_url: 'Nguyen-Ha-Ngoc-CV.pdf?v=2026'
     });
