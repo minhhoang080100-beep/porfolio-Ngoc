@@ -74,8 +74,8 @@ test('API content remains literal text, quoted translations survive, executable 
     const { doc, ready, errors } = setup(t, { data });
     await ready;
     assert.equal(doc.getElementById('injected'), null);
-    assert.equal(doc.querySelector('.bento-card h3').textContent, data.experience_items[0].company);
-    assert.equal(doc.querySelector('.role').textContent, data.experience_items[0].role_en);
+    assert.equal(doc.querySelector('.bento-card[data-id] h3').textContent, data.experience_items[0].company);
+    assert.equal(doc.querySelector('.bento-card[data-id] .role').textContent, data.experience_items[0].role_en);
     assert.equal(doc.querySelector('.skill-card p').textContent, data.skill_items[0].desc_en);
     assert.equal(doc.querySelector('.skill-icon').getAttribute('onmouseover'), null);
     assert.equal(doc.querySelectorAll('.bento-project-link').length, 1);
@@ -92,7 +92,7 @@ test('one failed section leaves other data usable and its retry only refetches t
     const app = setup(t, { data, fetch: async table => table === 'skill_items' && failing ? { ok: false, status: 503 } : response(data[table]) });
     await app.ready;
     assert.ok(app.doc.getElementById('phoneItem'));
-    assert.equal(app.doc.querySelectorAll('.bento-card').length, 1);
+    assert.equal(app.doc.querySelectorAll('.bento-card[data-id]').length, 1);
     assert.equal(app.doc.querySelectorAll('.album-open').length, 1);
     assert.ok(app.doc.querySelector('#status-skill_items button'));
     assert.equal(app.doc.getElementById('errorOverlay'), null);
@@ -143,7 +143,7 @@ test('a replaced request is aborted and its late response cannot overwrite newer
     assert.equal(oldSignal.aborted, true);
     resolveOld(response([{ id: 1, company: 'Outdated' }]));
     await tick();
-    assert.equal(app.doc.querySelector('.bento-card h3').textContent, 'Newest');
+    assert.equal(app.doc.querySelector('.bento-card[data-id] h3').textContent, 'Newest');
 });
 
 test('a hanging API request reaches a retryable timeout while other sections render', async t => {
@@ -183,17 +183,79 @@ test('native album controls open a focus-trapped dialog, navigation works, Escap
     assert.equal(app.doc.getElementById('modalImg').hasAttribute('src'), false);
 });
 
-test('CV keeps its real URL and exposes a separate original link with gallery navigation hidden', async t => {
+test('every CV link follows settings updates and falls back to the packaged file', async t => {
     const app = setup(t);
     await app.ready;
-    const cv = app.doc.querySelector('.btn-cv');
-    assert.equal(cv.href, 'https://media.example/cv.pdf');
-    cv.click();
-    assert.equal(app.doc.getElementById('modalPdf').src, cv.href);
-    assert.equal(app.doc.getElementById('modalDownload').href, cv.href);
+    const links = [...app.doc.querySelectorAll('[data-cv-link]')];
+    assert.equal(links.length, 3);
+    for (const link of links) assert.equal(link.href, 'https://media.example/cv.pdf');
+    app.data.settings = [{ key: 'cv_url', value: 'https://media.example/new.pdf' }];
+    await app.w.fetchDynamicData(['settings']);
+    for (const link of links) assert.equal(link.href, 'https://media.example/new.pdf');
+    const contact = app.doc.querySelector('#contactInfo [data-cv-link]');
+    contact.click();
+    assert.equal(app.doc.getElementById('modalPdf').src, contact.href);
+    assert.equal(app.doc.getElementById('modalDownload').href, contact.href);
     assert.equal(app.doc.getElementById('modalDownload').hidden, false);
     assert.equal(app.doc.getElementById('modalPrev').hidden, true);
     assert.equal(app.doc.getElementById('modalControls').hidden, true);
+    app.doc.querySelector('#mediaModal .modal-close').click();
+    assert.equal(app.doc.activeElement, contact);
+    app.data.settings = [];
+    await app.w.fetchDynamicData(['settings']);
+    for (const link of links) assert.equal(link.href, 'https://portfolio.example/Nguyen-Ha-Ngoc-CV.pdf?v=2026');
+});
+
+test('CV links replace the retired PDF with query parameters but preserve new uploads', async t => {
+    const app = setup(t);
+    await app.ready;
+    const storage = app.w.Portfolio.config.supabaseUrl + '/storage/v1/object/public/media/';
+    const current = 'https://portfolio.example/Nguyen-Ha-Ngoc-CV.pdf?v=2026';
+    const next = storage + 'cv_next.pdf?download=resume.pdf#page=2';
+    for (const [value, expected] of [
+        [storage + 'cv_1784604346822.pdf?download=resume.pdf#page=1', current],
+        ['/Nguyen-Ha-Ngoc-CV.pdf', current],
+        [next, next]
+    ]) {
+        app.data.settings = [{ key: 'cv_url', value }];
+        await app.w.fetchDynamicData(['settings']);
+        for (const link of app.doc.querySelectorAll('[data-cv-link]')) assert.equal(link.href, expected);
+    }
+});
+
+test('sorting cards updates viewer order and numbers without reloading media', async t => {
+    const data = fixture();
+    data.album_items.push(
+        { id: 2, type: 'image', url: '' },
+        { id: 3, type: 'video', url: 'https://media.example/clip.mp4' },
+        { id: 4, type: 'image', url: 'https://media.example/last.jpg' }
+    );
+    const app = setup(t, { data });
+    await app.ready;
+    const grid = app.doc.getElementById('albumGrid');
+    const [first, invalid, video, last] = grid.querySelectorAll('.album-open');
+    grid.prepend(last.parentElement);
+    app.w.dispatchEvent(new app.w.Event('albumOrderChanged'));
+    assert.equal(last.getAttribute('aria-label'), 'View image 1');
+    assert.equal(first.getAttribute('aria-label'), 'View image 2');
+    assert.equal(invalid.disabled, true);
+    assert.equal(video.getAttribute('aria-label'), 'Watch video 3');
+    assert.equal(app.observers.length, 1);
+    assert.ok(app.observers[0].targets.has(video.querySelector('video')));
+    app.doc.getElementById('lang-switch').click();
+    assert.equal(last.getAttribute('aria-label'), 'Xem ảnh 1');
+    last.click();
+    const counter = app.doc.getElementById('modalCounter');
+    assert.equal(counter.textContent, '01 / 03');
+    app.doc.getElementById('modalNext').click();
+    assert.equal(app.doc.getElementById('modalImg').src, data.album_items[0].url);
+    assert.equal(counter.textContent, '02 / 03');
+    grid.append(last.parentElement);
+    app.w.dispatchEvent(new app.w.Event('albumOrderChanged'));
+    assert.equal(counter.textContent, '01 / 03');
+    app.doc.getElementById('modalPrev').click();
+    assert.equal(app.doc.getElementById('modalImg').src, data.album_items[3].url);
+    assert.equal(counter.textContent, '03 / 03');
 });
 
 test('a single album item has no navigation and a failed image exposes its original URL', async t => {
@@ -253,6 +315,83 @@ test('video previews load on intersection and pause for dialogs, hidden tabs, an
     assert.equal(app.observers[0].targets.has(video), false);
 });
 
+test('missing translations use the other language without copying it into editable fields', async t => {
+    const data = fixture();
+    data.experience_items[0].role_en = '';
+    data.skill_items[0].desc_en = '  ';
+    data.skill_items.push({ id: 2, title_en: 'Writing', desc_vi: null, desc_en: 'Scripts' });
+    const app = setup(t, { data });
+    await app.ready;
+    const role = app.doc.querySelector('.bento-card[data-id] .role');
+    const [vi, en] = app.doc.querySelectorAll('.skill-card p');
+    for (const lang of ['en', 'vi', 'en']) {
+        assert.equal(app.doc.documentElement.lang, lang);
+        assert.equal(role.textContent, 'Diễn viên');
+        assert.equal(vi.textContent, 'Dựng phim');
+        assert.equal(en.textContent, 'Scripts');
+        assert.equal(role.dataset.en, '');
+        assert.equal(vi.dataset.en, '  ');
+        assert.equal(en.dataset.vi, '');
+        app.doc.getElementById('lang-switch').click();
+    }
+});
+
+test('the original grid combines CV roles and linked projects and respects a saved order', async t => {
+    const data = fixture();
+    const names = ['Những cô em', 'SJC Truong Hoang', 'Cô thạo U50 bán cuốn', 'Cô em cuốn Deli', 'SVM Media Company'];
+    data.experience_items = names.map((company, index) => ({
+        id: 7 + index, company, sort_order: index, role_vi: 'Video Creator', role_en: 'Video Creator'
+    }));
+    data.album_items = data.experience_items.map(row => ({
+        experience_id: row.id, type: 'text_link', url: 'https://example.com/' + row.id, file_path: '{}'
+    }));
+    const { doc, ready, w } = setup(t, { data });
+    await ready;
+    const headings = () => Array.from(doc.querySelectorAll('#experienceGrid .bento-card h3'), h => h.textContent);
+    assert.deepEqual(headings().slice(0, 4), ['EyesPlus Media', 'VFC', 'SVM Media', 'SJC Trường Hoàng']);
+    for (const row of data.experience_items) {
+        assert.equal(doc.querySelector('#experienceGrid [data-id="' + row.id + '"] a').href, 'https://example.com/' + row.id);
+    }
+    data.experience_items.reverse();
+    data.experience_items.forEach((row, index) => { row.sort_order = index; });
+    data.experience_items.push({ id: 21, company: 'VFC', role_en: 'New role' });
+    data.album_items.push({ experience_id: 21, type: 'text_link', url: 'https://example.com/21' });
+    await w.fetchDynamicData(['experience_items', 'project_links']);
+    assert.deepEqual(headings(), ['EyesPlus Media', 'SVM Media', 'Cô em Cuốn Deli', 'Cô Thạo U50 bán cuốn', 'SJC Trường Hoàng', 'Những cô em', 'VFC']);
+    assert.equal(doc.querySelector('#experienceGrid [data-id="21"] a').href, 'https://example.com/21');
+    data.experience_items = [];
+    await w.fetchDynamicData(['experience_items']);
+    assert.deepEqual(headings(), ['EyesPlus Media', 'VFC']);
+    assert.equal(doc.querySelector('#status-experience_items').hidden, true);
+});
+
+test('the CV updates default project captions and skills without replacing later edits or project links', async t => {
+    const data = fixture();
+    data.experience_items = [
+        { id: 11, company: 'SVM Media Company', role_vi: 'Video Creator', role_en: 'Video Creator', year: '2024 - 2025' },
+        { id: 12, company: 'MENOW', role_vi: 'Vai trò mới', role_en: 'New role', year: '2026' }
+    ];
+    data.album_items.push({ type: 'text_link', experience_id: 11, url: 'https://example.com/svm', file_path: '{"title":"SVM Media 1"}' });
+    data.skill_items = [{
+        id: 1, title_en: 'Videography', desc_vi: 'Mô tả đã chỉnh sửa',
+        desc_en: 'Professional filming, camera framing, and lighting for social media platforms.'
+    }];
+    const app = setup(t, { data });
+    await app.ready;
+    const doc = app.doc;
+    assert.equal(doc.querySelector('[data-id="11"] .role').textContent, 'Actress · 2–6 million views per video');
+    assert.equal(doc.querySelector('[data-id="11"] a').href, 'https://example.com/svm');
+    assert.equal(doc.querySelector('[data-id="12"] .role').textContent, 'New role');
+    assert.match(doc.querySelector('.skill-card p').textContent, /affiliate/);
+    doc.getElementById('lang-switch').click();
+    assert.equal(doc.querySelector('[data-id="11"] .role').textContent, 'Diễn viên · 2–6 triệu lượt xem/video');
+    assert.equal(doc.querySelector('.skill-card p').textContent, 'Mô tả đã chỉnh sửa');
+    assert.equal(doc.querySelector('.skill-card h3').textContent, 'Sản xuất video');
+    data.skill_items[0].title_en = 'Video production';
+    await app.w.fetchDynamicData(['skill_items']);
+    assert.equal(doc.querySelector('.skill-card h3').textContent, 'Sản xuất video');
+});
+
 test('language and theme remain usable when preference storage is disabled', async t => {
     const app = setup(t, { storageDisabled: true });
     await app.ready;
@@ -284,10 +423,10 @@ test('mobile navigation has a keyboard close path and restores the menu trigger'
     assert.equal(app.doc.activeElement, trigger);
 });
 
-test('vendor failure in authorized editing mode shows a visible retry without changing auth', async t => {
+test('a vendor failure offers a retry without leaving edit mode', async t => {
     const app = setup(t, { adminMode: true });
     await app.ready;
-    const script = app.doc.querySelector('script[src="vendor/Sortable.min.js"]');
+    const script = app.doc.querySelector('script[src="vendor/supabase.min.js"]');
     assert.ok(script);
     script.dispatchEvent(new app.w.Event('error'));
     await tick();

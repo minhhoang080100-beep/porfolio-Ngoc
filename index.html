@@ -3,14 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Hà Ngọc - Digital Creator & Talent</title>
-    <meta name="description" content="Portfolio Hà Ngọc — Digital Creator, VJ và diễn viên tự do. Khám phá kinh nghiệm, kỹ năng và các sản phẩm sáng tạo nội dung.">
-    <link rel="canonical" href="https://porfolio-ngoc.vercel.app/">
+    <title>Nguyễn Hà Ngọc | Content Creator, KOC, VJ &amp; Diễn viên</title>
+    <meta name="description" content="Nguyễn Hà Ngọc, nhà sáng tạo nội dung và diễn viên tại Hà Nội. Xem các dự án video, quảng cáo và phim ngắn của Ngọc cùng EyesPlus Media, SVM Media và các nhãn hàng.">
+    <link rel="canonical" href="https://portfolio-ngoc.vercel.app/">
     <!-- Open Graph / Social Media Meta Tags -->
-    <meta property="og:title" content="Hà Ngọc - Digital Creator & Talent">
-    <meta property="og:description" content="Khám phá kinh nghiệm, kỹ năng và các sản phẩm sáng tạo nội dung của Hà Ngọc — Digital Creator, VJ và diễn viên tự do.">
-    <meta property="og:image" content="https://porfolio-ngoc.vercel.app/og-image.jpg">
-    <meta property="og:url" content="https://porfolio-ngoc.vercel.app/">
+    <meta property="og:title" content="Nguyễn Hà Ngọc | Content Creator, KOC, VJ &amp; Diễn viên">
+    <meta property="og:description" content="Từ viết kịch bản, quay dựng đến trực tiếp lên hình. Khám phá các dự án video cho nhãn hàng, phim ngắn và công việc dẫn kênh của Hà Ngọc.">
+    <meta property="og:image" content="https://portfolio-ngoc.vercel.app/og-image.jpg">
+    <meta property="og:url" content="https://portfolio-ngoc.vercel.app/">
     <meta property="og:type" content="website">
     <meta name="twitter:card" content="summary_large_image">
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -34,17 +34,18 @@
                 <a href="#skills" data-i18n="nav_skills">Skills</a>
                 <a href="#album" data-i18n="nav_album">Album</a>
                 <a href="#contact" data-i18n="nav_contact">Contact</a>
-                <a href="Nguyen-Ha-Ngoc-CV.pdf" target="_blank" rel="noopener noreferrer" class="btn-cv" data-i18n="nav_cv">View CV</a>
+                <a href="Nguyen-Ha-Ngoc-CV.pdf?v=2026" target="_blank" rel="noopener noreferrer" class="btn-cv" data-cv-link data-i18n="nav_cv">View CV</a>
             </div>
             <div class="nav-controls">
                 <button type="button" class="lang-switch" id="lang-switch" aria-label="Đổi ngôn ngữ" title="Switch Language">
                     <span>EN</span>
                 </button>
                 <button type="button" class="theme-switch" id="theme-switch" aria-label="Bật giao diện tối" aria-pressed="false" title="Chuyển đổi Sáng/Tối">
-                    <i class="fas fa-moon" aria-hidden="true"></i>
+                    <svg class="control-icon icon-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 14A9 9 0 0 1 10 3a9.1 9.1 0 1 0 11 11Z" fill="currentColor" stroke="none"/></svg>
+                    <svg class="control-icon icon-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
                 </button>
                 <button type="button" class="hamburger" id="menuToggle" aria-label="Mở menu" aria-controls="mobileMenu" aria-expanded="false">
-                    <i class="fas fa-bars" aria-hidden="true"></i>
+                    <svg class="control-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 5h18M3 12h18M3 19h18"/></svg>
                 </button>
             </div>
         </div>
@@ -52,13 +53,15 @@
 
     <!-- Mobile Menu -->
     <div class="mobile-menu" id="mobileMenu" role="dialog" aria-modal="true" aria-label="Điều hướng" tabindex="-1" hidden inert>
-        <button type="button" class="close-menu" aria-label="Đóng menu"><i class="fas fa-times" aria-hidden="true"></i></button>
+        <button type="button" class="close-menu" aria-label="Đóng menu">
+            <svg class="control-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m5 5 14 14M19 5 5 19"/></svg>
+        </button>
         <a href="#about" class="mobile-link" data-i18n="nav_about">About</a>
         <a href="#experience" class="mobile-link" data-i18n="nav_experience">Experience</a>
         <a href="#skills" class="mobile-link" data-i18n="nav_skills">Skills</a>
         <a href="#album" class="mobile-link" data-i18n="nav_album">Album</a>
         <a href="#contact" class="mobile-link" data-i18n="nav_contact">Contact</a>
-        <a href="Nguyen-Ha-Ngoc-CV.pdf" target="_blank" rel="noopener noreferrer" class="mobile-link btn-cv" data-i18n="nav_cv">View CV</a>
+        <a href="Nguyen-Ha-Ngoc-CV.pdf?v=2026" target="_blank" rel="noopener noreferrer" class="mobile-link btn-cv" data-cv-link data-i18n="nav_cv">View CV</a>
     </div>
 
     <main>
@@ -71,24 +74,33 @@
                 Xin chào, tôi là Hà Ngọc — một Digital Creator, VJ và Diễn viên tự do. Tôi là cầu nối đưa câu chuyện của thương hiệu đến gần hơn với công chúng. Với tư duy nội dung đa chiều và bản lĩnh trước ống kính, tôi có khả năng độc lập sản xuất các sản phẩm Social Media trọn gói — từ lên ý tưởng, viết kịch bản đến diễn xuất — đồng thời luôn mang đến tác phong làm việc chuyên nghiệp, linh hoạt trong mọi dự án hợp tác.
             </p>
             <div class="hero-buttons">
-                <a href="#album" class="btn btn-primary" data-i18n="hero_btn_album">Xem Album</a>
-                <a href="#experience" class="btn btn-outline" data-i18n="hero_btn_exp">Kinh Nghiệm</a>
+                <a href="#album" class="btn btn-primary" data-i18n="hero_btn_album">Xem album</a>
+                <a href="#experience" class="btn btn-outline" data-i18n="hero_btn_exp">Kinh nghiệm</a>
             </div>
         </div>
         <div class="hero-image">
-            <img loading="eager" fetchpriority="high" width="828" height="1472" src="source/Lọc%20source/1.jpg" alt="Chân dung Hà Ngọc">
+            <img loading="eager" fetchpriority="high" width="828" height="1472" src="hero-current.webp" alt="Chân dung Hà Ngọc">
             <div class="blob-shape" aria-hidden="true"></div>
         </div>
     </header>
     <noscript>
-        <p class="section-status">Bật JavaScript để xem album và nội dung cập nhật. Bạn vẫn có thể <a href="Nguyen-Ha-Ngoc-CV.pdf">xem hồ sơ năng lực của Hà Ngọc</a>.</p>
+        <p class="section-status">Bật JavaScript để xem album và nội dung cập nhật. Bạn vẫn có thể <a href="Nguyen-Ha-Ngoc-CV.pdf?v=2026">xem hồ sơ năng lực của Hà Ngọc</a>.</p>
     </noscript>
 
     <!-- Experience Section -->
     <section id="experience" class="experience section">
-        <h2 class="section-title reveal" data-i18n="exp_title">Working Experience</h2>
+        <h2 class="section-title reveal" data-i18n="exp_title">Kinh nghiệm làm việc</h2>
         <div class="bento-grid reveal" id="experienceGrid">
-            <!-- Will be populated by JS -->
+            <div class="bento-card" data-source="cv">
+                <h3>EyesPlus Media</h3>
+                <p class="role" data-en="Content creator, KOC and short film actress">Content Creator, KOC và diễn viên phim ngắn</p>
+                <span class="year" data-en="2024 – Present">2024 – Nay</span>
+            </div>
+            <div class="bento-card" data-source="cv">
+                <h3>VFC</h3>
+                <p class="role" data-en="Television actress">Diễn viên phim truyền hình</p>
+                <span class="year" data-en="2026 – Present">2026 – Nay</span>
+            </div>
         </div>
     </section>
 
@@ -112,9 +124,9 @@
     <section id="contact" class="contact section">
         <h2 class="section-title reveal" data-i18n="contact_title">Contact</h2>
         <div class="contact-container reveal">
-            <p data-i18n="contact_desc">Hãy liên hệ với tôi để cùng hợp tác trong những dự án sáng tạo sắp tới!</p>
+            <p data-i18n="contact_desc">Bạn đang tìm người sản xuất video, dẫn kênh hoặc diễn xuất? Hãy gửi cho tôi ý tưởng và lịch quay dự kiến.</p>
             <div class="contact-info" id="contactInfo">
-                <a class="contact-item" href="Nguyen-Ha-Ngoc-CV.pdf" target="_blank" rel="noopener noreferrer" data-cv-link data-i18n="nav_cv">Xem hồ sơ năng lực</a>
+                <a class="contact-item" href="Nguyen-Ha-Ngoc-CV.pdf?v=2026" target="_blank" rel="noopener noreferrer" data-cv-link data-i18n="nav_cv">Xem hồ sơ năng lực</a>
             </div>
         </div>
     </section>
@@ -124,7 +136,7 @@
     <footer class="footer">
         <div class="footer-content">
             <h2>HÀ NGỌC</h2>
-            <p data-i18n="footer_tagline">Sáng tạo không giới hạn - Kết nối qua từng khung hình.</p>
+            <p data-i18n="footer_tagline">Sáng tạo nội dung · VJ · Diễn viên tại Hà Nội</p>
         </div>
         <div class="footer-bottom">
             <p>&copy; 2026 Hà Ngọc. All rights reserved.</p>
@@ -142,6 +154,8 @@
         </div>
     </div>
     <script src="portfolio-core.js"></script>
+    <script src="portfolio-backup.js"></script>
+    <script src="album-photos.js"></script>
     <script src="main.js"></script>
 </body>
 </html>

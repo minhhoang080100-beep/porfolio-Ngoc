@@ -2,13 +2,11 @@ import http from 'node:http';
 import fs from 'node:fs';
 import { stat } from 'node:fs/promises';
 import path from 'node:path';
-import { root, siteFiles } from './build.mjs';
+import { root, output, publicFiles } from './build.mjs';
 
 const port = Number(process.env.PORT || 4173);
-const vendorFiles = {
-    'vendor/supabase.min.js': 'node_modules/@supabase/supabase-js/dist/umd/supabase.js',
-    'vendor/Sortable.min.js': 'node_modules/sortablejs/Sortable.min.js'
-};
+const built = process.argv.includes('--dist');
+const directory = built ? output : root;
 const types = {
     '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
     '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8',
@@ -19,13 +17,15 @@ const server = http.createServer(async (req, res) => {
     if (!['GET', 'HEAD'].includes(req.method)) { res.writeHead(405, { Allow: 'GET, HEAD' }).end(); return; }
     try {
         const pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
-        let filename = path.resolve(root, '.' + pathname);
-        if (!filename.startsWith(root + path.sep) && filename !== root) { res.writeHead(403).end(); return; }
-        if (pathname.endsWith('/')) filename = path.join(filename, 'index.html');
-        else if (!path.extname(filename)) filename += '.html';
-        const relative = path.relative(root, filename).split(path.sep).join('/');
-        if (Object.hasOwn(vendorFiles, relative)) filename = path.join(root, vendorFiles[relative]);
-        else if (!siteFiles.includes(relative) && !relative.startsWith('source/')) { res.writeHead(404).end(); return; }
+        const resolved = path.resolve(directory, '.' + pathname);
+        if (!resolved.startsWith(directory + path.sep) && resolved !== directory) { res.writeHead(403).end(); return; }
+        let relative = path.relative(directory, resolved).split(path.sep).join('/');
+        if (pathname.endsWith('/')) relative = path.posix.join(relative, 'index.html');
+        else if (!path.extname(relative) && !Object.hasOwn(publicFiles, relative)) relative += '.html';
+        if (!Object.hasOwn(publicFiles, relative) && !(built && relative === 'vendor/versions.json')) {
+            res.writeHead(404).end(); return;
+        }
+        const filename = path.join(directory, built ? relative : publicFiles[relative]);
         const info = await stat(filename);
         if (!info.isFile()) { res.writeHead(404).end(); return; }
         const headers = { 'Content-Type': types[path.extname(filename).toLowerCase()] || 'application/octet-stream', 'Content-Length': info.size, 'Cache-Control': 'no-cache', 'Accept-Ranges': 'bytes', 'X-Content-Type-Options': 'nosniff' };
@@ -50,4 +50,4 @@ const server = http.createServer(async (req, res) => {
         stream.pipe(res);
     } catch (error) { res.writeHead(error instanceof URIError ? 400 : 404).end(); }
 });
-server.listen(port, '127.0.0.1', () => console.log(`Portfolio: http://localhost:${port} (refresh to see changes)`));
+server.listen(port, '127.0.0.1', () => console.log(`Portfolio: http://localhost:${port} (${built ? 'dist/' : 'source'})`));

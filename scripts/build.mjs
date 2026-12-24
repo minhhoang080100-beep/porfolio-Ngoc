@@ -1,26 +1,32 @@
-import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const output = path.join(root, 'dist');
+// Only list files approved for public access. Local originals and test media stay out of dist.
 export const siteFiles = [
     'index.html', 'admin.html', 'style.css', 'portfolio-core.js', 'main.js', 'admin-mode.js',
-    'favicon.svg', 'og-image.jpg', 'Nguyen-Ha-Ngoc-CV.pdf', 'source'
+    'favicon.svg', 'og-image.jpg', 'Nguyen-Ha-Ngoc-CV.pdf', 'source/Lọc source/1.jpg',
+    'portfolio-backup.js', 'album-photos.js', 'hero-current.webp',
+    ...[1, 9, 13, 14, 15, 16, 17, 19, 22, 26, 27, 28, 29, 36, 37, 38].map(id => 'album/' + id + '.webp')
 ];
+export const publicFiles = {
+    ...Object.fromEntries(siteFiles.map(file => [file, file])),
+    'vendor/supabase.min.js': 'node_modules/@supabase/supabase-js/dist/umd/supabase.js',
+    'vendor/Sortable.min.js': 'node_modules/sortablejs/Sortable.min.js',
+    'vendor/supabase-LICENSE': 'node_modules/@supabase/supabase-js/LICENSE',
+    'vendor/sortable-LICENSE': 'node_modules/sortablejs/LICENSE'
+};
 
 export async function build() {
     if (path.relative(root, output) !== 'dist') throw new Error('Build output must stay inside the project dist directory.');
     await rm(output, { recursive: true, force: true });
-    await mkdir(output, { recursive: true });
-    await Promise.all(siteFiles.map(file => cp(path.join(root, file), path.join(output, file), { recursive: true })));
-    await mkdir(path.join(output, 'vendor'), { recursive: true });
-    await Promise.all([
-        cp(path.join(root, 'node_modules/@supabase/supabase-js/dist/umd/supabase.js'), path.join(output, 'vendor/supabase.min.js')),
-        cp(path.join(root, 'node_modules/sortablejs/Sortable.min.js'), path.join(output, 'vendor/Sortable.min.js')),
-        cp(path.join(root, 'node_modules/@supabase/supabase-js/LICENSE'), path.join(output, 'vendor/supabase-LICENSE')),
-        cp(path.join(root, 'node_modules/sortablejs/LICENSE'), path.join(output, 'vendor/sortable-LICENSE'))
-    ]);
+    await Promise.all(Object.entries(publicFiles).map(async ([file, source]) => {
+        const destination = path.join(output, file);
+        await mkdir(path.dirname(destination), { recursive: true });
+        await copyFile(path.join(root, source), destination);
+    }));
     const packageJson = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
     await writeFile(path.join(output, 'vendor/versions.json'), JSON.stringify(packageJson.dependencies, null, 2) + '\n');
 }

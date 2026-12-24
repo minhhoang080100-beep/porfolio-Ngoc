@@ -1,50 +1,6 @@
 const { test, expect } = require('@playwright/test');
 
-const tables = {
-    settings: [
-        { key: 'contact_phone', value: '0123456789' },
-        { key: 'contact_email', value: 'hello@example.com' },
-        { key: 'cv_url', value: 'http://127.0.0.1:4173/Nguyen-Ha-Ngoc-CV.pdf' }
-    ],
-    experience_items: [{ id: 1, company: 'Studio & Creative', year: '2026', role_vi: 'Diễn viên "chính"', role_en: 'Lead "actress"', sort_order: 0 }],
-    skill_items: [{ id: 1, title_en: 'Video production', icon_class: 'fas fa-camera', desc_vi: 'Sáng tạo nội dung', desc_en: 'Create "stories" with purpose', sort_order: 0 }],
-    album_items: [
-        { id: 1, type: 'image', url: 'http://127.0.0.1:4173/source/Lọc%20source/1.jpg', file_path: 'portrait.jpg', sort_order: 0 },
-        { id: 2, type: 'image', url: 'http://127.0.0.1:4173/og-image.jpg', file_path: 'portrait-2.jpg', sort_order: 1 },
-        { id: 3, type: 'text_link', experience_id: 1, url: 'https://example.com/project', file_path: JSON.stringify({ title: 'Campaign "Stories"', preview_image: 'http://127.0.0.1:4173/og-image.jpg' }), sort_order: 0 }
-    ]
-};
-
-async function mockData(page, options = {}) {
-    const errors = [];
-    page.on('pageerror', error => errors.push(error.message));
-    // No test request reaches the real database or Storage, including unexpected mutations.
-    await page.route(/https:\/\/[^/]+\.supabase\.co\/.*/, async route => {
-        const request = route.request();
-        const url = new URL(request.url());
-        const table = url.pathname.split('/rest/v1/')[1];
-        if (request.method() !== 'GET') {
-            options.writes?.push({ method: request.method(), table, body: request.postDataJSON() });
-            if (options.allowOrderWrites && request.method() === 'PATCH' && Object.keys(request.postDataJSON()).every(key => key === 'sort_order')) {
-                await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ id: Number(url.searchParams.get('id')?.replace('eq.', '')) }]) });
-                return;
-            }
-            await route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ message: 'Simulated save failure', code: 'TEST_FAILURE' }) });
-            return;
-        }
-        const data = options.tables || tables;
-        if (!data[table]) { await route.fulfill({ status: 404, body: '{}' }); return; }
-        if (table === 'skill_items' && options.failSkills) {
-            await route.fulfill({ status: 503, body: '{}' }); return;
-        }
-        let rows = data[table];
-        if (url.searchParams.get('key')) rows = rows.filter(row => row.key === url.searchParams.get('key').replace('eq.', ''));
-        const single = request.headers().accept?.includes('vnd.pgrst.object');
-        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(single ? rows[0] || null : rows) });
-    });
-    await page.route(/https:\/\/(fonts\.googleapis\.com|fonts\.gstatic\.com|cdnjs\.cloudflare\.com)\/.*/, route => route.abort());
-    return errors;
-}
+const { tables, mockData, login } = require('./fixtures');
 
 async function expectControlsBelowMedia(page, selector) {
     const media = await page.locator(selector).boundingBox();
@@ -61,7 +17,7 @@ test('desktop preserves quoted content and image dialog supports keyboard focus'
     await page.setViewportSize({ width: 1440, height: 900 });
     const errors = await mockData(page);
     await page.goto('/');
-    await expect(page.locator('.role')).toHaveText('Lead "actress"');
+    await expect(page.locator('.bento-card[data-id] .role')).toHaveText('Lead "actress"');
     await expect(page.locator('.skill-card p')).toHaveText('Create "stories" with purpose');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     const album = page.locator('.album-open').first();
@@ -84,7 +40,7 @@ test('desktop preserves quoted content and image dialog supports keyboard focus'
     await page.locator('#theme-switch').click();
     await expect(page.locator('body')).toHaveAttribute('data-theme', 'dark');
     await page.locator('#lang-switch').click();
-    await expect(page.locator('.role')).toHaveText('Diễn viên "chính"');
+    await expect(page.locator('.bento-card[data-id] .role')).toHaveText('Diễn viên "chính"');
     expect(errors).toEqual([]);
 });
 
@@ -119,14 +75,10 @@ test('one failed section leaves contact and album usable and can retry', async (
     expect(errors).toEqual([]);
 });
 
-test('PIN entry still opens admin and saving failure keeps the editor usable', async ({ page }) => {
+test('admin login and a failed save leave the editor usable', async ({ page }) => {
     const writes = [];
     const errors = await mockData(page, { writes });
-    await page.goto('/admin');
-    // Read the current PIN from the unchanged local login script; no credential is sent externally.
-    const pin = await page.locator('script').last().textContent();
-    await page.locator('#pinInput').fill(pin.match(/ADMIN_PIN\s*=\s*'([^']+)'/)[1]);
-    await page.locator('#btnPin').click();
+    await login(page);
     await expect(page.locator('.admin-bar')).toBeVisible();
     await page.locator('#skillsGrid .admin-item-edit').first().click();
     await expect(page.locator('.admin-modal-overlay')).toBeVisible();
@@ -142,8 +94,7 @@ test('PIN entry still opens admin and saving failure keeps the editor usable', a
 test('album order can be changed with keyboard controls without opening a media dialog', async ({ page }) => {
     const writes = [];
     const errors = await mockData(page, { writes, allowOrderWrites: true });
-    await page.addInitScript(() => sessionStorage.setItem('adminMode', 'true'));
-    await page.goto('/');
+    await login(page);
     const first = page.locator('#albumGrid > .masonry-item').first();
     await expect(first.locator('.admin-drag-handle')).toBeVisible();
     const move = first.getByRole('button', { name: 'Đưa xuống sau', exact: true });
@@ -329,10 +280,14 @@ test('video keeps its native controls clear and ignores swipes over playback', a
     await page.setViewportSize({ width: 320, height: 740 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const data = { ...tables, album_items: [
-        { id: 4, type: 'video', url: 'http://127.0.0.1:4173/source/Lọc%20source/8055902076146.mp4', sort_order: 0 },
+        { id: 4, type: 'video', url: '/source/Lọc%20source/8055902076146.mp4', sort_order: 0 },
         tables.album_items[0]
     ] };
     const errors = await mockData(page, { tables: data });
+    await page.route('**/8055902076146.mp4', route => route.fulfill({
+        path: require('node:path').join(__dirname, '../../source/Lọc source/8055902076146.mp4'),
+        contentType: 'video/mp4'
+    }));
     await page.goto('/');
     await page.locator('.album-open').first().click();
     const video = page.locator('#modalVideo');
@@ -369,7 +324,7 @@ test('a failed photo exposes a recovery link and CV keeps its link without galle
     await page.locator('.btn-cv').first().click();
     await expect(page.locator('#modalPdf')).toBeVisible();
     await expect(page.locator('#modalDownload')).toBeVisible();
-    await expect(page.locator('#modalDownload')).toHaveAttribute('href', /Nguyen-Ha-Ngoc-CV\.pdf$/);
+    await expect(page.locator('#modalDownload')).toHaveAttribute('href', /Nguyen-Ha-Ngoc-CV\.pdf\?v=2026$/);
     await expect(page.locator('#modalControls')).toBeHidden();
     await expect(page.locator('#modalCounter')).toBeHidden();
     expect(errors).toEqual([]);

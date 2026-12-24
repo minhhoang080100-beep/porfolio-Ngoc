@@ -1,6 +1,8 @@
 **Portfolio Hà Ngọc**
 
-Website HTML/CSS/JavaScript, đọc nội dung từ Supabase và chỉnh sửa trực tiếp qua chế độ quản trị. Giữ nguyên giao diện xanh/kem, lựa chọn sáng/tối, hai ngôn ngữ và cơ chế PIN hiện có.
+Website HTML/CSS/JavaScript đọc nội dung từ Supabase và cho phép quản trị viên chỉnh sửa trực tiếp. Giao diện hỗ trợ tiếng Việt và tiếng Anh, chế độ sáng và tối.
+
+**Hồ sơ 2026** dùng bản PDF tại `Nguyen-Ha-Ngoc-CV.pdf`. Cả ba nút xem CV dùng đường dẫn `Nguyen-Ha-Ngoc-CV.pdf?v=2026` để trình duyệt tải phiên bản mới. Bản này giữ trang `/admin` với PIN cũ và không cần cài đặt Auth, tạo bảng hay chạy SQL. PIN chỉ điều khiển giao diện chỉnh sửa trong trình duyệt.
 
 **Chạy trên máy**
 
@@ -11,7 +13,7 @@ npm ci
 npm run dev
 ```
 
-Mở `http://localhost:4173`; trang quản trị tại `/admin`. Máy chủ đọc trực tiếp mã/tài sản trong danh sách công khai và các thư viện đã khóa; refresh trình duyệt để xem thay đổi. Có thể đặt biến môi trường `PORT` nếu cổng mặc định đang được dùng.
+Mở `http://localhost:4173` và truy cập `/admin` để chỉnh sửa. Có thể đặt biến môi trường `PORT` nếu cổng mặc định đang được dùng. Máy chủ chỉ phục vụ các tệp trong danh sách công khai. **Trang dev dùng dự án Supabase trong `portfolio-core.js`.** Thao tác lưu hoặc xóa có thể thay đổi dữ liệu thật. Dùng bộ test để kiểm tra với dữ liệu giả.
 
 **Kiểm tra và build**
 
@@ -20,13 +22,17 @@ npm run verify
 npm run test:browser
 ```
 
-`verify` kiểm tra cú pháp JavaScript/CSS, ID HTML, tham chiếu tài sản, chạy test Node với DOM/API giả lập và tạo thư mục `dist/`. Test browser dùng Chrome trên Windows; trên Linux/macOS cài Chromium bằng `npx playwright install chromium` trước khi chạy. GitHub Actions cài Chromium và chạy cả hai nhóm kiểm tra.
+`verify` kiểm tra cú pháp JavaScript/CSS, ID HTML và đường dẫn tài sản, chạy test Node với DOM và API giả lập, tạo `dist/` và đối chiếu từng tệp với danh sách phát hành.
+
+`test:browser` tự build lại rồi kiểm tra `dist/` trên cổng 4174. Test dùng Chrome trên Windows. Trên Linux/macOS cài Chromium bằng `npx playwright install chromium` trước khi chạy. GitHub Actions chạy cả hai nhóm kiểm tra.
 
 Các bài kiểm thử trình duyệt chặn toàn bộ request tới Supabase và trả dữ liệu giả, kể cả request ghi. Chúng không sửa portfolio đang chạy thật. Kết quả lỗi và trace nằm trong `test-results/` và được loại khỏi Git.
 
-`npm run build` tạo lại riêng thư mục `dist/`, gồm các trang, mã ứng dụng, CV, ảnh/clip source và thư viện trình duyệt. Supabase và Sortable được sao chép từ các phiên bản npm đã khóa, kèm giấy phép; trình duyệt không tải bản `latest` từ CDN. Không sửa trực tiếp nội dung `dist/`.
+`npm run build` tạo lại riêng thư mục `dist/`, gồm các trang, mã ứng dụng, CV, ảnh dự phòng, favicon, ảnh chia sẻ và thư viện trình duyệt đã khóa phiên bản kèm giấy phép. Trong `source/` chỉ có `Lọc source/1.jpg` được phát hành. Muốn dùng thêm tệp cục bộ, thêm đường dẫn đã duyệt vào `siteFiles` trong `scripts/build.mjs`, chạy kiểm tra rồi mới lưu URL vào Supabase. Không sửa trực tiếp `dist/`.
 
 **Triển khai**
+
+Website chính thức ở [portfolio-ngoc.vercel.app](https://portfolio-ngoc.vercel.app/). Tên dự án trong Vercel là `porfolio-ngoc`. Dùng tên miền có chữ **t** trong các đường dẫn chia sẻ, canonical và Open Graph.
 
 `vercel.json` cấu hình build bằng `npm run build` và xuất bản `dist/`, giữ clean URL `/admin`. Có thể host `dist/` trên máy chủ tĩnh khác; cần hỗ trợ các MIME type ảnh, MP4, PDF và ánh xạ `/admin` sang `admin.html` nếu muốn URL tương tự. Font chữ Google Fonts và Font Awesome vẫn dùng URL stylesheet hiện có.
 
@@ -35,6 +41,8 @@ Các bài kiểm thử trình duyệt chặn toàn bộ request tới Supabase v
 | File | Vai trò |
 | --- | --- |
 | `portfolio-core.js` | Cấu hình Supabase/bucket, kiểm tra URL, xử lý text và dialog có focus/Escape |
+| `portfolio-backup.js` | Bản dự phòng công khai của liên hệ, thẻ kinh nghiệm và liên kết video |
+| `album-photos.js`, `album/` | Mô tả ảnh song ngữ và ảnh xem trước WebP cho 16 ảnh hiện có |
 | `main.js` | Tải từng phần độc lập, render nội dung, ngôn ngữ/theme, menu và xem media |
 | `admin-mode.js` | Editor, lưu/xóa/sắp xếp và upload với kiểm tra lỗi |
 | `index.html`, `style.css` | Cấu trúc, responsive, trạng thái tải/lỗi/rỗng và giao diện |
@@ -48,14 +56,24 @@ Các bài kiểm thử trình duyệt chặn toàn bộ request tới Supabase v
 - `experience_items`: `id`, `company`, `year`, `role_vi`, `role_en`, `sort_order`.
 - `skill_items`: `id`, `title_en`, `icon_class`, `desc_vi`, `desc_en`, `sort_order`.
 - `album_items`: `id`, `type`, `url`, `file_path`, `sort_order`, `category`, `experience_id`. Với `text_link`, `file_path` chứa JSON `{ "title": "...", "preview_image": "..." }`; với ảnh/video, trường này lưu đường dẫn object Storage.
-- Upload mới dùng bucket `media`, cấu hình một lần trong `portfolio-core.js`. URL preview cũ ở bucket khác vẫn đọc được. Phiên bản này không yêu cầu thêm bảng, cột hoặc RPC.
+- Upload mới dùng bucket `media` trong `portfolio-core.js`. URL preview cũ ở bucket khác vẫn đọc được nếu tệp được phép truy cập.
 
-PIN và cờ `sessionStorage.adminMode` được giữ nguyên theo yêu cầu. Không có thay đổi Auth, policy hay schema Supabase. Trường năm kinh nghiệm tiếp tục được ẩn trên trang công khai như lựa chọn trước đó.
+**Cập nhật hồ sơ**
+
+- Ngôn ngữ ban đầu theo thứ tự ưu tiên của trình duyệt. Lựa chọn tiếng Việt hoặc tiếng Anh của khách được giữ cho lần sau.
+- Truy vấn video dự án và truy vấn ảnh, video Album dùng bộ lọc riêng trên cùng bảng `album_items`. Khi truy vấn lỗi, trang giữ kết quả đã tải trong phiên. Nếu lần đầu tải thất bại, trang dùng `portfolio-backup.js` cho các mục có bản dự phòng. Dữ liệu trả về thành công, kể cả danh sách trống, luôn được ưu tiên. Cập nhật cả bản dự phòng khi thay đổi hoặc gỡ thông tin công khai.
+- Trang hiển thị video trùng của MENOW và Freelance một lần trong nhóm MENOW. Hai Shorts `p8PLdYYSVJs` và `dS_h2QjO4dg` trả về trạng thái không khả dụng nên tạm ẩn. Thay URL trong trình chỉnh sửa để hiển thị video khác, hoặc bỏ ID khỏi `unavailableShorts` nếu video cũ công khai trở lại.
+- Ảnh đại diện hiện tại dùng `hero-current.webp`. Ảnh Album có URL khớp với `album-photos.js` dùng ảnh thu nhỏ, bấm vào để xem ảnh gốc. URL mới dùng ảnh mới trực tiếp. Để gỡ hẳn ảnh khỏi bản phát hành, xóa bản thu nhỏ tương ứng, mục trong `album-photos.js` và đường dẫn trong `scripts/build.mjs`, sau đó dựng lại trang.
+- Phần Kinh nghiệm dùng chung một lưới thẻ cho công việc và dự án. Hai thẻ EyesPlus Media và VFC nằm trong `index.html`. Nếu Supabase có thẻ cùng tên, trang ưu tiên thẻ đó và các liên kết video theo ID. Với thứ tự ban đầu, SVM Media và SJC Trường Hoàng đứng trước các nhóm video. Khi sắp xếp lại các nhóm trong trình chỉnh sửa, trang dùng thứ tự đã lưu.
+- Trang và trình chỉnh sửa dùng phần giới thiệu tiếng Việt, tiếng Anh và chức danh đã lưu trong `settings`. Nếu thiếu nội dung, trang dùng bản mặc định trong `portfolio-core.js`. Hàm `profileSettings` chỉ thay đường dẫn PDF cũ bằng tệp CV đóng gói.
+- `projectDetails` và `skillDetails` trong `main.js` bổ sung nội dung theo CV cho các nhóm dự án và thẻ kỹ năng mặc định. Bản web không tự ghi lại dữ liệu khi tải trang. Trường năm trên thẻ dự án vẫn ẩn. Khi thiếu bản dịch, vai trò và mô tả kỹ năng hiển thị nội dung ở ngôn ngữ còn lại.
 
 **Chỉnh sửa nội dung**
 
-Editor giữ ID khi sửa link dự án; chuyển giữa các link không xóa bản gốc. Khi lưu thất bại, giữ nội dung đang nhập và hiển thị lỗi để thử lại. Đợi thao tác lưu/upload kết thúc trước khi đóng editor. Chỉ hiện thông báo thành công sau khi kiểm tra kết quả các bước liên quan.
+Editor giữ ID khi sửa link dự án. Sau khi lưu, các thẻ bị khóa đến khi đọc lại dữ liệu. Nếu một mục chưa tải lại được, bấm **Thử lại** ở mục đó trước khi sửa tiếp. Nếu mất phản hồi khi tạo bản ghi, tải lại trang để đối chiếu trước khi tạo lại. Khi đổi thứ tự album thành công, trình xem ảnh cập nhật thứ tự ngay.
+
+Xóa một nhóm dự án sẽ giữ ảnh/video trong album. Nếu mất phản hồi, trang cố gắng đối chiếu lại bản ghi và khôi phục liên kết khi có thể. Lưu hoặc xóa nhiều bản ghi vẫn gồm nhiều yêu cầu riêng, nên khi có lỗi cần kiểm tra kết quả trước khi tiếp tục.
 
 Việc thay đổi DB và dọn file Storage là các bước riêng; lỗi dọn file cần được báo rõ và xử lý lại. Các test mô phỏng lỗi từng bước để tránh xóa file khi bản ghi chưa được xóa thành công. Không có transaction chung giữa DB và Storage trong ứng dụng này.
 
-Tài sản gốc trong `source/` được giữ lại. Báo cáo `AUDIT_REPORT.vi.md` là ảnh chụp kết quả kiểm tra trước lần cải tiến này; xem phần trạng thái bổ sung ở đầu báo cáo để phân biệt lỗi cũ và thay đổi đã thực hiện.
+Tài sản gốc trong `source/` được giữ lại. Báo cáo `AUDIT_REPORT.vi.md` lưu kết quả kiểm tra của phiên bản cũ.

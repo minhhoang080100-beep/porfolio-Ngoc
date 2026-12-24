@@ -89,6 +89,7 @@ h1, h2, h3, h4 {
     text-align: center;
     margin-bottom: 3rem;
     position: relative;
+    text-wrap: balance;
 }
 
 .section-title span {
@@ -154,6 +155,19 @@ h1, h2, h3, h4 {
     padding: 0.5rem;
     flex-shrink: 0;
 }
+
+.control-icon {
+    display: block;
+    width: 1em;
+    height: 1em;
+    margin: auto;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+}
+.theme-switch[aria-pressed="false"] .icon-sun,
+.theme-switch[aria-pressed="true"] .icon-moon { display: none; }
 
 .theme-switch {
     font-size: 1.2rem;
@@ -1238,6 +1252,7 @@ body.admin-mode .section, body.admin-mode .hero { scroll-margin-top: var(--admin
 }
 
 .admin-item-btn:hover { background: white; transform: scale(1.15); }
+.admin-mode button .control-icon { width: 18px; height: 18px; }
 
 .admin-item-delete {
     background: rgba(231,76,60,0.85);
@@ -1709,6 +1724,8 @@ body.custom-cursor-enabled .admin-drag-handle[class]:active { cursor: grabbing !
     .nav-controls { gap: 0.15rem; }
     .hero { padding-top: 7rem; }
     .hero-content { margin-bottom: 3rem; }
+    .hero-buttons { gap: 0.75rem; }
+    .hero-buttons .btn { padding: 0.75rem clamp(0.8rem, 4vw, 1.2rem); font-size: 0.8rem; }
     .hero-image img { max-width: 80vw; }
     .blob-shape { width: 80vw; height: 80vw; }
     .section-title { font-size: 2rem; overflow-wrap: anywhere; }

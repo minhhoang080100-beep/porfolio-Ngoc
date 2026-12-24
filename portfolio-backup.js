@@ -1,0 +1,56 @@
+// Public portfolio data used only when the first request for a section fails.
+// Successful responses, including empty lists, always take precedence.
+window.PortfolioBackup = Object.freeze({
+    settings: [
+        {"key":"contact_email","value":"caohongnhung123456789@gmail.com"},
+        {"key":"contact_fb","value":"https://www.facebook.com/hangoc.nguyen.501151"},
+        {"key":"contact_phone","value":"0969 491 813"},
+    ],
+    experience_items: [
+        {"id":7,"company":"Những cô em","role_vi":"Video Creator","role_en":"Video Creator","year":"2024 - 2025","sort_order":0},
+        {"id":8,"company":"SJC Truong Hoang","role_vi":"Video Creator","role_en":"Video Creator","year":"2024 - 2025","sort_order":1},
+        {"id":9,"company":"Cô thạo U50 bán cuốn","role_vi":"Video Creator","role_en":"Video Creator","year":"2024 - 2025","sort_order":2},
+        {"id":10,"company":"Cô em cuốn Deli","role_vi":"Video Creator","role_en":"Video Creator","year":"2024 - 2025","sort_order":3},
+        {"id":11,"company":"SVM Media Company","role_vi":"Video Creator","role_en":"Video Creator","year":"2024 - 2025","sort_order":4},
+        {"id":12,"company":"Kim Lien Group - MG Hà Đông","role_vi":"Video Creator","role_en":"Video Creator","year":"2024 - 2025","sort_order":5},
+        {"id":13,"company":"Kim Lien Group - Honda","role_vi":"Video Creator","role_en":"Video Creator","year":"2024 - 2025","sort_order":6},
+        {"id":14,"company":"MENOW","role_vi":"Video Creator","role_en":"Video Creator","year":"2024 - 2025","sort_order":7},
+        {"id":15,"company":"Freelance","role_vi":"Video Creator","role_en":"Video Creator","year":"2024 - 2025","sort_order":8},
+    ],
+    project_links: [
+        [102,7,"Những cô em 1","https://www.tiktok.com/@nhungcoem/video/7624510669374672135"],
+        [69,7,"Những cô em 2","https://www.tiktok.com/@nhungcoem/video/7625993155514584338"],
+        [70,7,"Những cô em 3","https://www.tiktok.com/@nhungcoem/video/7623411192966417682"],
+        [71,8,"Em cúc cskh 1","https://www.tiktok.com/@cskh.truonghoang/video/7628098678791687431"],
+        [72,8,"Em cúc cskh 2","https://www.tiktok.com/@cskh.truonghoang/video/7653331490595540245"],
+        [73,8,"Em cúc cskh 3","https://www.tiktok.com/@cskh.truonghoang/video/7655176096844909844"],
+        [74,8,"Em cúc cskh 4","https://www.tiktok.com/@cskh.truonghoang/video/7652344302563085588"],
+        [75,8,"Em cúc cskh 5","https://www.tiktok.com/@cskh.truonghoang/video/7651611125603224852"],
+        [76,9,"Cô thạo bán cuốn 1","https://www.tiktok.com/@cuondelingonmely/video/7629167884442356999"],
+        [77,9,"Cô thạo bán cuốn 2","https://www.tiktok.com/@cuondelingonmely/video/7642945312960695560"],
+        [78,10,"Cô em cuốn deli 1","https://www.tiktok.com/@monngonnhacuondeli/video/7647736389580164370"],
+        [79,10,"Cô em cuốn deli 2","https://www.tiktok.com/@monngonnhacuondeli/video/7621907685453171976"],
+        [80,10,"Cô em cuốn deli 3","https://www.tiktok.com/@monngonnhacuondeli/video/7623390876848491783"],
+        [81,11,"SVM Media 1","https://www.tiktok.com/@lilymiumiu/video/7592192525230804246"],
+        [82,11,"SVM Media 2","https://www.tiktok.com/@lilymiumiu/video/7591086371020852502"],
+        [83,11,"SVM Media 3","https://www.tiktok.com/@lilymiumiu/video/7591833443890187542"],
+        [84,11,"SVM Media 4","https://www.tiktok.com/@linhchihihihi_/video/7594436987289947414"],
+        [85,12,"MG Hà Đông 1","https://www.tiktok.com/@mghadong938quangtrung/video/7644099361613368592"],
+        [86,12,"MG Hà Đông 2","https://www.tiktok.com/@mghadong938quangtrung/video/7644018841747492113"],
+        [87,12,"MG Hà Đông 3","https://www.tiktok.com/@mghadong938quangtrung/video/7644418716846820625"],
+        [88,12,"MG Hà Đông 4","https://www.tiktok.com/@mghadong938quangtrung/video/7644454876679900433"],
+        [89,12,"MG Hà Đông 5","https://www.tiktok.com/@mghadong938quangtrung/video/7644784864109088021"],
+        [90,13,"Honda 1","https://www.tiktok.com/@hondaotophamvandong/video/7659973198951320839"],
+        [91,13,"Honda 2","https://www.tiktok.com/@hondaotophamvandong/video/7656639793094249746"],
+        [92,13,"Honda 3","https://www.tiktok.com/@hondaotophamvandong/video/7657078409041808648"],
+        [93,13,"Honda 4","https://www.tiktok.com/@hondaotophamvandong/video/7656640716533157138"],
+        [94,13,"Honda 5","https://www.tiktok.com/@hondaotophamvandong/video/7656641468953677074"],
+        [95,14,"Menow 1","https://www.tiktok.com/@mia_storyy/video/7572503128306699537"],
+        [96,14,"Menow 2","https://www.tiktok.com/@menow.mall/video/7644521494957083912"],
+        [97,15,"Freelance 1","https://youtube.com/shorts/p8PLdYYSVJs"],
+        [98,15,"Freelance 2","https://www.youtube.com/shorts/dS_h2QjO4dg"],
+        [99,15,"Freelance 3","https://www.tiktok.com/@mia_storyy/video/7572503128306699537"],
+    ].map(([id, experience_id, title, url]) => ({
+        id, experience_id, type: 'text_link', url, file_path: JSON.stringify({ title })
+    }))
+});

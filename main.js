@@ -5,101 +5,75 @@ const SUPABASE_URL = window.Portfolio.config.supabaseUrl;
 const SUPABASE_KEY = window.Portfolio.config.supabaseKey;
 
 // --- i18n Translations ---
-let translations = {
+const translations = {
     vi: {
-        nav_about: "Giới thiệu",
-        nav_experience: "Kinh nghiệm",
-        nav_skills: "Kỹ năng",
-        nav_album: "Album",
-        nav_contact: "Liên hệ",
-        nav_cv: "Xem CV",
-        hero_subtitle: "DIGITAL CREATOR & TALENT",
-        hero_intro: "Xin chào, tôi là Hà Ngọc — một Digital Creator, VJ và Diễn viên tự do. Sứ mệnh của tôi là thổi hồn vào những câu chuyện thương hiệu, đưa chúng đến gần hơn với khán giả một cách tự nhiên và sáng tạo nhất. Bằng tư duy nhạy bén và sự tự tin trước ống kính, tôi có thể đảm nhiệm trọn gói các dự án Social Media — từ khâu lên ý tưởng, viết kịch bản cho đến trực tiếp diễn xuất. Tôi luôn đặt sự chuyên nghiệp và tinh thần linh hoạt lên hàng đầu trong mỗi lần hợp tác.",
-        hero_btn_album: "Xem Album",
-        hero_btn_exp: "Kinh Nghiệm",
-        exp_title: "Kinh Nghiệm Làm Việc",
-        exp_role_1: "Diễn viên truyền hình",
-        exp_role_2: "Nhà sáng tạo nội dung Marketing & F&B",
-        exp_role_3: "Diễn viên chính phim ngắn",
-        exp_role_4: "Biên kịch sáng tạo",
-        exp_role_5: "VJ & Người mẫu ảnh chuyên nghiệp",
-        exp_year_5: "Đang hoạt động",
-        skills_title: "Kỹ Năng",
-        skill_1_desc: "Quay phim, canh góc máy, ánh sáng chuyên nghiệp cho các nền tảng social media.",
-        skill_2_desc: "Hậu kỳ hình ảnh, chỉnh sửa video sáng tạo, tạo hiệu ứng thị giác ấn tượng.",
-        skill_3_desc: "Kịch bản nội dung đa chiều, dẫn dắt câu chuyện thu hút người xem.",
-        skill_4_desc: "Tự tin trước ống kính, đài từ tốt, biểu cảm đa dạng phù hợp nhiều concept.",
-        album_title: "Album",
-        contact_title: "Liên Hệ",
-        contact_desc: "Hãy liên hệ với tôi để cùng hợp tác trong những dự án sáng tạo sắp tới!",
-        footer_tagline: "Sáng tạo không giới hạn - Kết nối qua từng khung hình.",
-        footer_cv: "Tải CV",
-        error_title: "Bảo trì hệ thống",
-        error_desc: "Không thể kết nối đến máy chủ. Vui lòng kiểm tra mạng hoặc thử lại."
+        nav_about: 'Giới thiệu', nav_experience: 'Kinh nghiệm', nav_skills: 'Kỹ năng',
+        nav_album: 'Album', nav_contact: 'Liên hệ', nav_cv: 'Xem CV',
+        hero_subtitle: window.Portfolio.profile.hero_subtitle,
+        hero_intro: window.Portfolio.profile.intro_vi,
+        hero_btn_album: 'Xem album', hero_btn_exp: 'Kinh nghiệm',
+        exp_title: 'Kinh nghiệm làm việc', skills_title: 'Kỹ năng', album_title: 'Album',
+        contact_title: 'Liên hệ',
+        contact_desc: 'Bạn đang tìm người sản xuất video, dẫn kênh hoặc diễn xuất? Hãy gửi cho tôi ý tưởng và lịch quay dự kiến.',
+        footer_tagline: 'Sáng tạo nội dung · VJ · Diễn viên tại Hà Nội'
     },
     en: {
-        nav_about: "About",
-        nav_experience: "Experience",
-        nav_skills: "Skills",
-        nav_album: "Album",
-        nav_contact: "Contact",
-        nav_cv: "View CV",
-        hero_subtitle: "DIGITAL CREATOR & TALENT",
-        hero_intro: "Hi, I'm Hà Ngọc — a Digital Creator, VJ, and freelance Actress. My passion lies in breathing life into brand stories, connecting them with audiences in the most natural and creative ways. Combining a sharp mindset for content with confidence on camera, I can handle end-to-end Social Media projects — from brainstorming and scripting to on-screen performance. Professionalism and adaptability are the core values I bring to every collaboration.",
-        hero_btn_album: "View Album",
-        hero_btn_exp: "Experience",
-        exp_title: "Working Experience",
-        exp_role_1: "Television Actress",
-        exp_role_2: "Marketing & F&B Content Creator",
-        exp_role_3: "Short-Film Lead Actress",
-        exp_role_4: "Creative Scriptwriter",
-        exp_role_5: "VJ & Professional Photo Model",
-        exp_year_5: "Ongoing",
-        skills_title: "Skills",
-        skill_1_desc: "Professional cinematography, camera angles, and lighting for social media platforms.",
-        skill_2_desc: "Creative photo retouching, video editing, and impressive visual effects.",
-        skill_3_desc: "Multi-dimensional scriptwriting, crafting engaging narratives that captivate audiences.",
-        skill_4_desc: "Confident on camera, clear voice delivery, and versatile expressions across many concepts.",
-        album_title: "Album",
-        contact_title: "Contact",
-        contact_desc: "Let's connect and collaborate on upcoming creative projects!",
-        footer_tagline: "Unlimited creativity — Connected through every frame.",
-        footer_cv: "Download CV",
-        error_title: "System Maintenance",
-        error_desc: "Cannot connect to the server. Please check your network or try again."
+        nav_about: 'About', nav_experience: 'Experience', nav_skills: 'Skills',
+        nav_album: 'Album', nav_contact: 'Contact', nav_cv: 'View CV',
+        hero_subtitle: window.Portfolio.profile.hero_subtitle,
+        hero_intro: window.Portfolio.profile.intro_en,
+        hero_btn_album: 'View album', hero_btn_exp: 'Experience',
+        exp_title: 'Work experience', skills_title: 'Skills', album_title: 'Album',
+        contact_title: 'Contact',
+        contact_desc: 'Looking for a video producer, host or actress? Send me your idea and filming dates.',
+        footer_tagline: 'Content creator · Video host · Actress based in Hanoi'
     }
 };
 
 Object.assign(translations.vi, {
+    links_error: 'Chưa cập nhật được liên kết video. Bạn có thể thử tải lại tại đây.',
+    contact_error: 'Chưa cập nhật được thông tin liên hệ. Trang đang hiển thị thông tin đã lưu.',
+    work_error: 'Chưa cập nhật được kinh nghiệm. Trang đang hiển thị danh sách đã lưu.',
     loading: 'Đang tải nội dung…', section_error: 'Chưa tải được phần này. Bạn vẫn có thể xem các phần khác.',
     retry: 'Thử lại', empty: 'Nội dung đang được cập nhật.', open_image: 'Xem ảnh', open_video: 'Xem video',
-    media_error: 'Không tải được nội dung. Bạn có thể mở tệp gốc.', open_file: 'Mở tệp gốc',
-    language_label: 'Chuyển sang tiếng Anh', theme_label: 'Chuyển giao diện sáng hoặc tối',
+    media_error: 'Không tải được nội dung. Bạn có thể mở tệp gốc.', media_unavailable: 'Nội dung không khả dụng.', open_file: 'Mở tệp gốc',
+    skip_label: 'Đến nội dung chính', nav_label: 'Điều hướng chính', portrait_alt: 'Chân dung Hà Ngọc',
+    menu_title: 'Điều hướng', close_menu: 'Đóng trình đơn', video_label: 'Video trong album',
+    language_label: 'Chuyển sang tiếng Anh', theme_label: 'Giao diện tối', theme_title: 'Chuyển giao diện sáng hoặc tối',
     menu_label: 'Mở trình đơn', close_label: 'Đóng', project_link: 'Xem dự án', media_title: 'Xem nội dung',
     previous: 'Nội dung trước', next: 'Nội dung tiếp theo', gallery_controls: 'Điều hướng album',
     gallery_position: 'Nội dung {current} trên {total}', editor_error: 'Chưa tải được công cụ chỉnh sửa. Vui lòng thử lại.'
 });
 Object.assign(translations.en, {
+    links_error: 'Video links could not be refreshed. You can retry here.',
+    contact_error: 'Contact details could not be refreshed. Showing saved details.',
+    work_error: 'Experience could not be refreshed. Showing the saved list.',
     loading: 'Loading content…', section_error: 'This section could not load. Other sections are still available.',
     retry: 'Try again', empty: 'Content is being updated.', open_image: 'View image', open_video: 'Watch video',
-    media_error: 'This media could not load. You can open the original file.', open_file: 'Open original file',
-    language_label: 'Switch to Vietnamese', theme_label: 'Switch light or dark theme',
+    media_error: 'This media could not load. You can open the original file.', media_unavailable: 'This media is unavailable.', open_file: 'Open original file',
+    skip_label: 'Skip to main content', nav_label: 'Main navigation', portrait_alt: 'Portrait of Hà Ngọc',
+    menu_title: 'Navigation', close_menu: 'Close menu', video_label: 'Album video',
+    language_label: 'Switch to Vietnamese', theme_label: 'Dark mode', theme_title: 'Switch between light and dark themes',
     menu_label: 'Open menu', close_label: 'Close', project_link: 'View project', media_title: 'Media viewer',
     previous: 'Previous media', next: 'Next media', gallery_controls: 'Album navigation',
     gallery_position: 'Item {current} of {total}', editor_error: 'Editing tools could not load. Please try again.'
 });
 
 const portfolio = window.Portfolio;
-const tables = ['settings', 'experience_items', 'skill_items', 'album_items'];
-const targets = { settings: 'contactInfo', experience_items: 'experienceGrid', skill_items: 'skillsGrid', album_items: 'albumGrid' };
+// Project links share a database table with media, but load and retry independently.
+const targets = {
+    settings: 'contactInfo', experience_items: 'experienceGrid', project_links: 'experienceGrid',
+    skill_items: 'skillsGrid', album_items: 'albumGrid'
+};
+const tables = Object.keys(targets);
 const cache = Object.create(null);
 const requests = Object.create(null);
 const sectionStates = Object.create(null);
-const originalIntros = { vi: translations.vi.hero_intro, en: translations.en.hero_intro };
 let mediaDialog;
 let menuDialog;
 let videoObserver;
 const visibleVideos = new Set();
+const mediaByTrigger = new WeakMap();
 let galleryEntries = [];
 let activeMediaIndex = -1;
 let activeMediaTrigger = null;
@@ -120,10 +94,16 @@ function makeElement(tag, className, text) {
 function currentLanguage() { return language; }
 function label(key) { return translations[currentLanguage()][key] || key; }
 function mediaUrl(value) { return portfolio.safeUrl(value, { allowRelative: true }); }
+function renderBilingual(node) {
+    // The editor reads the original attributes, including intentionally empty fields.
+    const lang = currentLanguage();
+    const preferred = node.dataset[lang];
+    node.textContent = preferred.trim() ? preferred : node.dataset[lang === 'vi' ? 'en' : 'vi'];
+}
 function bilingual(node, vi, en) {
     node.dataset.vi = String(vi ?? '');
-    node.dataset.en = String(en ?? vi ?? '');
-    node.textContent = node.dataset[currentLanguage()];
+    node.dataset.en = String(en ?? '');
+    renderBilingual(node);
     return node;
 }
 function savePreference(key, value) {
@@ -134,28 +114,34 @@ function applyLanguage(lang) {
     if (!translations[lang]) return;
     language = lang;
     document.documentElement.lang = lang;
+    const copy = translations[lang];
     document.querySelectorAll('[data-i18n]').forEach(node => {
-        const value = translations[lang][node.dataset.i18n];
+        const value = copy[node.dataset.i18n];
         if (value) node.textContent = value;
     });
-    document.querySelectorAll('[data-vi][data-en]').forEach(node => { node.textContent = node.dataset[lang]; });
+    document.querySelectorAll('[data-vi][data-en]').forEach(renderBilingual);
+    const skip = document.querySelector('.skip-link');
+    if (skip) skip.textContent = copy.skip_label;
+    const portrait = document.querySelector('.hero-image img');
+    if (portrait) portrait.alt = copy.portrait_alt;
     const switcher = document.getElementById('lang-switch');
     if (switcher) {
         switcher.querySelector('span').textContent = lang.toUpperCase();
-        switcher.setAttribute('aria-label', translations[lang].language_label);
-        switcher.title = translations[lang].language_label;
+        switcher.setAttribute('aria-label', copy.language_label);
+        switcher.title = copy.language_label;
     }
-    [['#theme-switch', 'theme_label'], ['.hamburger', 'menu_label'], ['.mobile-menu', 'menu_label'], ['.close-menu', 'close_label'], ['#mediaModal .modal-close', 'close_label'], ['#mediaModal', 'media_title'], ['#modalPrev', 'previous'], ['#modalNext', 'next']].forEach(([selector, key]) => {
-        const node = document.querySelector(selector);
-        if (node) node.setAttribute('aria-label', translations[lang][key]);
-    });
-    document.querySelectorAll('.album-open').forEach(button => {
-        button.setAttribute('aria-label', translations[lang][button.dataset.mediaType === 'video' ? 'open_video' : 'open_image'] + ' ' + button.dataset.number);
-    });
+    document.getElementById('theme-switch')?.setAttribute('title', copy.theme_title);
+    for (const [selector, text] of [
+        ['.navbar', copy.nav_label], ['#theme-switch', copy.theme_label], ['.hamburger', copy.menu_label],
+        ['.mobile-menu', copy.menu_title], ['.close-menu', copy.close_menu],
+        ['#mediaModal .modal-close', copy.close_label], ['#mediaModal', copy.media_title],
+        ['#modalPrev', copy.previous], ['#modalNext', copy.next], ['#modalVideo', copy.video_label]
+    ]) document.querySelector(selector)?.setAttribute('aria-label', text);
+    document.querySelectorAll('.album-open').forEach(labelAlbumButton);
     const pdf = document.getElementById('modalPdf');
-    if (pdf) pdf.title = translations[lang].nav_cv + ' — Hà Ngọc';
+    if (pdf) pdf.title = copy.nav_cv + ' — Hà Ngọc';
     const download = document.getElementById('modalDownload');
-    if (download) download.textContent = translations[lang].open_file;
+    if (download) download.textContent = copy.open_file;
     updateMediaNavigation();
     Object.keys(sectionStates).forEach(table => updateSectionStatus(table, sectionStates[table]));
 }
@@ -197,7 +183,8 @@ function updateSectionStatus(table, state) {
     sectionStates[table] = state;
     const target = document.getElementById(targets[table]);
     if (!target) return;
-    target.setAttribute('aria-busy', String(state === 'loading'));
+    const loading = tables.some(key => targets[key] === target.id && sectionStates[key] === 'loading');
+    target.setAttribute('aria-busy', String(loading));
     let status = document.getElementById('status-' + table);
     if (!status) {
         status = makeElement('div', 'section-status');
@@ -208,9 +195,10 @@ function updateSectionStatus(table, state) {
     }
     status.replaceChildren();
     ['error', 'empty', 'loading'].forEach(name => status.classList.toggle(name, state === name));
-    status.hidden = !state;
-    if (!state) return;
-    status.append(makeElement('p', '', label(state === 'error' ? 'section_error' : state)));
+    status.hidden = !state || (table === 'project_links' && state === 'loading');
+    if (status.hidden) return;
+    const errorKey = { project_links: 'links_error', settings: 'contact_error', experience_items: 'work_error' }[table];
+    status.append(makeElement('p', '', label(state === 'error' ? errorKey || 'section_error' : state)));
     if (state === 'error') {
         const retry = makeElement('button', 'btn btn-outline', label('retry'));
         retry.type = 'button';
@@ -219,19 +207,23 @@ function updateSectionStatus(table, state) {
     }
 }
 
+const originalPortrait = SUPABASE_URL + '/storage/v1/object/public/media/hero_1785838794559_Thi_t_k__ch_a_c__t_n.png';
+
 function renderSettings(items) {
-    const values = Object.fromEntries(items.filter(item => typeof item.key === 'string').map(item => [item.key, typeof item.value === 'string' ? item.value.trim() : '']));
-    translations.vi.hero_intro = values.intro_vi || originalIntros.vi;
-    translations.en.hero_intro = values.intro_en || originalIntros.en;
-    translations.vi.hero_subtitle = translations.en.hero_subtitle = values.hero_subtitle || 'DIGITAL CREATOR & TALENT';
+    const values = portfolio.profileSettings(items);
+    translations.vi.hero_intro = values.intro_vi || portfolio.profile.intro_vi;
+    translations.en.hero_intro = values.intro_en || portfolio.profile.intro_en;
+    translations.vi.hero_subtitle = translations.en.hero_subtitle = values.hero_subtitle || portfolio.profile.hero_subtitle;
     const hero = document.querySelector('.hero-image img');
     if (hero) {
         if (!hero.dataset.fallbackSrc) hero.dataset.fallbackSrc = hero.getAttribute('src') || '';
-        hero.src = mediaUrl(values.hero_image_url) || hero.dataset.fallbackSrc;
+        const custom = mediaUrl(values.hero_image_url);
+        const source = custom && custom !== originalPortrait ? custom : hero.dataset.fallbackSrc;
         hero.onerror = () => {
             hero.onerror = null;
-            if (hero.dataset.fallbackSrc) hero.src = hero.dataset.fallbackSrc;
+            hero.src = source === hero.dataset.fallbackSrc ? originalPortrait : hero.dataset.fallbackSrc;
         };
+        if (hero.getAttribute('src') !== source) hero.src = source;
     }
     const contact = document.getElementById('contactInfo');
     if (contact) {
@@ -253,10 +245,12 @@ function renderSettings(items) {
             contact.append(link);
         });
     }
-    document.querySelectorAll('.btn-cv').forEach(link => {
-        if (!link.dataset.fallbackHref) link.dataset.fallbackHref = link.getAttribute('href') || '';
-        const url = mediaUrl(values.cv_url) || mediaUrl(link.dataset.fallbackHref);
-        if (!url) { link.removeAttribute('href'); return; }
+    const packagedCV = mediaUrl(portfolio.profile.cv_url);
+    const savedCV = mediaUrl(values.cv_url);
+    const url = !savedCV || savedCV === packagedCV.split('?')[0] ? packagedCV : savedCV;
+    document.querySelectorAll('[data-cv-link]').forEach(link => {
+        // A locally opened index.html can still use its trusted static PDF link.
+        if (!url) { link.onclick = null; return; }
         link.href = url;
         link.rel = 'noopener noreferrer';
         link.onclick = event => {
@@ -267,31 +261,107 @@ function renderSettings(items) {
     });
 }
 
+// The CV supplies two employers that don't yet have project rows.
+const cvCards = document.querySelectorAll('#experienceGrid [data-source="cv"]');
+
+// Only replace the original generic titles. Keep each group's ID for its links.
+const projectCaptions = new Map([
+    ['Những cô em', ['Những cô em', 'VJ và sáng tạo nội dung', 'Video host & creator']],
+    ['SJC Truong Hoang', ['SJC Trường Hoàng', 'Viết kịch bản, quay dựng và dẫn kênh F&B', 'Scriptwriter, video producer and host for F&B brands', '2025 – 2026']],
+    ['Cô thạo U50 bán cuốn', ['Cô Thạo U50 bán cuốn', 'Sáng tạo video', 'Video creator']],
+    ['Cô em cuốn Deli', ['Cô em Cuốn Deli', 'VJ và sáng tạo nội dung', 'Video host & creator']],
+    ['SVM Media Company', ['SVM Media', 'Diễn viên · 2–6 triệu lượt xem/video', 'Actress · 2–6 million views per video', '2025 – Nay']],
+    ['Kim Lien Group - MG Hà Đông', ['Kim Liên Group · MG Hà Đông', 'VJ', 'Video host']],
+    ['Kim Lien Group - Honda', ['Kim Liên Group · Honda', 'VJ', 'Video host']],
+    ['MENOW', ['MENOW', 'VJ sản phẩm làm đẹp', 'Beauty product host']],
+    ['Freelance', ['Freelance', 'VJ cho nhãn hàng và mẫu ảnh lookbook', 'Brand video host and lookbook model', '2024 – Nay']]
+]);
+
+function projectDetails(row) {
+    const caption = projectCaptions.get(row.company);
+    if (!caption || row.role_vi !== 'Video Creator' || row.role_en !== 'Video Creator') return row;
+    const [company, role_vi, role_en, period] = caption;
+    return { ...row, company, role_vi, role_en, year: period && row.year === '2024 - 2025' ? period : row.year };
+}
+
+function experienceOrder(items) {
+    // Lead with SVM and SJC only while the original five groups are still in
+    // their initial positions. A saved order from the editor takes precedence.
+    const original = [7, 8, 9, 10, 11];
+    if (!original.every((id, index) => items[index]?.id === id && items[index].sort_order === index)) return items;
+    const [series, sjc, food, deli, svm, ...rest] = items;
+    return [svm, sjc, series, food, deli, ...rest];
+}
+
+// These are the two unavailable Shorts in the supplied list. A replacement URL
+// in either row is shown immediately. Neither record is deleted from the editor.
+const unavailableShorts = new Set(['p8PLdYYSVJs', 'dS_h2QjO4dg']);
+const originalProjects = new Map((window.PortfolioBackup?.project_links || []).map(row => [row.id, row]));
+
+function projectName(row, url, title) {
+    const original = originalProjects.get(row.id);
+    if (!original || original.url !== url.origin + url.pathname || title !== JSON.parse(original.file_path).title) {
+        return title;
+    }
+    const account = url.pathname.split('/')[1];
+    const order = title.match(/\d+$/)?.[0];
+    if (account === '@mia_storyy' || account === '@menow.mall' || account === '@linhchihihihi_') return account;
+    const series = {
+        '@nhungcoem': 'Những cô em', '@cskh.truonghoang': 'Em Cúc CSKH',
+        '@cuondelingonmely': 'Cô Thạo U50', '@monngonnhacuondeli': 'Cô em Cuốn Deli',
+        '@lilymiumiu': '@lilymiumiu', '@mghadong938quangtrung': 'MG Hà Đông',
+        '@hondaotophamvandong': 'Honda Phạm Văn Đồng'
+    }[account];
+    return series && order ? series + ' · ' + order.padStart(2, '0') : title;
+}
+
+function projectLinks(items) {
+    const groups = new Map(items.map(item => [String(item.id), []]));
+    const entries = (cache.project_links || []).filter(row =>
+        row.type === 'text_link' && groups.has(String(row.experience_id)) && portfolio.safeUrl(row.url));
+    const menow = entries.find(row => row.id === 95 && row.experience_id === 14);
+    for (const row of entries) {
+        const url = new URL(row.url);
+        const path = url.origin + url.pathname;
+        if (row.id === 99 && menow && path === menow.url.split(/[?#]/)[0]) continue;
+        if (['youtube.com', 'www.youtube.com'].includes(url.hostname) &&
+            url.pathname.startsWith('/shorts/') && unavailableShorts.has(url.pathname.split('/')[2])) continue;
+        let metadata;
+        try { metadata = JSON.parse(row.file_path); } catch (_) { /* Legacy links have no metadata. */ }
+        const title = typeof metadata?.title === 'string' ? projectName(row, url, metadata.title) : '';
+        groups.get(String(row.experience_id)).push({ url: url.href, title, preview: metadata?.preview_image });
+    }
+    return groups;
+}
+
 function renderExperience(items) {
     const grid = document.getElementById('experienceGrid');
     if (!grid) return;
     const fragment = document.createDocumentFragment();
-    items.forEach(item => {
+    const companies = new Set(items.map(row => String(row.company).trim().toLowerCase()));
+    for (const card of cvCards) {
+        const company = card.querySelector('h3').textContent.trim().toLowerCase();
+        if (!companies.has(company)) fragment.append(card);
+    }
+    const projects = projectLinks(items);
+    experienceOrder(items).forEach(row => {
+        const item = projectDetails(row);
         const card = makeElement('div', 'bento-card');
         card.dataset.source = 'supabase';
         card.dataset.id = String(item.id);
         card.append(makeElement('h3', '', item.company), bilingual(makeElement('p', 'role'), item.role_vi, item.role_en), makeElement('span', 'year', item.year));
         const links = makeElement('div', 'bento-links-container');
-        (cache.album_items || []).filter(media => String(media.experience_id) === String(item.id) && media.type === 'text_link').forEach(media => {
-            const url = portfolio.safeUrl(media.url);
-            if (!url) return;
-            let metadata = {};
-            try { metadata = JSON.parse(media.file_path) || {}; } catch (_) { /* Older links have no metadata. */ }
+        projects.get(String(item.id)).forEach(project => {
             const link = makeElement('a', 'bento-project-link');
-            link.href = url;
+            link.href = project.url;
             link.target = '_blank';
             link.rel = 'noopener noreferrer';
-            const title = makeElement('span', '', typeof metadata.title === 'string' && metadata.title ? metadata.title : label('project_link'));
-            if (!metadata.title) title.dataset.i18n = 'project_link';
+            const title = makeElement('span', '', project.title || label('project_link'));
+            if (!project.title) title.dataset.i18n = 'project_link';
             const icon = makeElement('i', 'fas fa-link');
             icon.setAttribute('aria-hidden', 'true');
             link.append(icon, title);
-            attachLinkPreview(link, metadata.preview_image);
+            attachLinkPreview(link, project.preview);
             links.append(link);
         });
         if (links.childElementCount) card.append(links);
@@ -300,18 +370,62 @@ function renderExperience(items) {
     grid.replaceChildren(fragment);
 }
 
+// Only replace the previous stock descriptions. Each language remains editable independently.
+const profileSkills = new Map([
+    ['Videography', {
+        title: 'Sản xuất video', en: 'Video production',
+        viBefore: 'Quay phim, canh góc máy, ánh sáng chuyên nghiệp cho các nền tảng social media.',
+        enBefore: 'Professional filming, camera framing, and lighting for social media platforms.',
+        vi: 'Sản xuất chuỗi video cho kênh cá nhân và doanh nghiệp, quản lý booking và tiếp thị liên kết.',
+        enDescription: 'I produce video series for creators and brands, manage bookings and run affiliate campaigns.'
+    }],
+    ['Edit & Photoshop', {
+        title: 'Dựng phim và thiết kế', en: 'Editing & design',
+        viBefore: 'Hậu kỳ hình ảnh, chỉnh sửa video sáng tạo, tạo hiệu ứng thị giác ấn tượng.',
+        enBefore: 'Creative photo retouching and video editing, creating stunning visual effects.',
+        vi: 'Dựng video ngắn, chỉnh sửa ảnh bằng Photoshop và thiết kế ấn phẩm truyền thông trên Canva.',
+        enDescription: 'I edit short videos, retouch photographs in Photoshop and design social media graphics in Canva.'
+    }],
+    ['Scriptwriting', {
+        title: 'Viết kịch bản', en: 'Scriptwriting',
+        viBefore: 'Kịch bản nội dung đa chiều, dẫn dắt câu chuyện thu hút người xem.',
+        enBefore: 'Multi-dimensional content scripting, leading stories that captivate audiences.',
+        vi: 'Phát triển ý tưởng từ yêu cầu của nhãn hàng, viết lời thoại và biên tập kịch bản video quảng cáo.',
+        enDescription: 'I turn brand briefs into concepts, dialogue and shooting scripts for commercials.'
+    }],
+    ['VJ & Acting', {
+        title: 'Dẫn kênh và diễn xuất', en: 'Hosting & acting',
+        viBefore: 'Tự tin trước ống kính, đài từ tốt, biểu cảm đa dạng phù hợp nhiều concept.',
+        enBefore: 'Confident on camera, clear voice delivery, and versatile expressions across many concepts.',
+        vi: 'Dẫn video cho nhãn hàng, làm mẫu ảnh lookbook và diễn xuất trong phim ngắn, phim truyền hình.',
+        enDescription: 'I host branded videos, model for lookbooks and act in short films and television productions.'
+    }]
+]);
+// The editor may have already saved the updated English title to the existing row.
+for (const entry of [...profileSkills.values()]) profileSkills.set(entry.en, entry);
+function skillDetails(row) {
+    const copy = profileSkills.get(row.title_en);
+    if (!copy) return row;
+    return {
+        ...row, title_vi: row.title_vi || copy.title, title_en: copy.en,
+        desc_vi: row.desc_vi === copy.viBefore ? copy.vi : row.desc_vi,
+        desc_en: row.desc_en === copy.enBefore ? copy.enDescription : row.desc_en
+    };
+}
+
 function renderSkills(items) {
     const grid = document.getElementById('skillsGrid');
     if (!grid) return;
     const fragment = document.createDocumentFragment();
-    items.forEach(item => {
+    items.forEach(row => {
+        const item = skillDetails(row);
         const card = makeElement('div', 'skill-card');
         card.dataset.source = 'supabase';
         card.dataset.id = String(item.id);
         const iconClasses = typeof item.icon_class === 'string' && /^[a-zA-Z0-9 _-]+$/.test(item.icon_class) ? item.icon_class : 'fas fa-star';
         const icon = makeElement('i', iconClasses + ' skill-icon');
         icon.setAttribute('aria-hidden', 'true');
-        card.append(icon, bilingual(makeElement('h3'), item.title_vi || item.title_en, item.title_en), bilingual(makeElement('p'), item.desc_vi, item.desc_en));
+        card.append(icon, bilingual(makeElement('h3'), item.title_vi, item.title_en), bilingual(makeElement('p'), item.desc_vi, item.desc_en));
         fragment.append(card);
     });
     grid.replaceChildren(fragment);
@@ -325,13 +439,36 @@ function refreshVideoPlayback() {
     });
 }
 
+function labelAlbumButton(button) {
+    const action = button.dataset.mediaType === 'video' ? 'open_video' : 'open_image';
+    const entry = mediaByTrigger.get(button);
+    const description = entry?.alt || entry?.photo?.[currentLanguage()] || '';
+    const image = button.querySelector('img');
+    if (image) image.alt = description;
+    const name = label(action) + ' ' + button.dataset.number;
+    button.setAttribute('aria-label', button.disabled ? label('media_unavailable') : description ? name + '. ' + description : name);
+}
+
+function syncGalleryOrder() {
+    // Sorting moves existing cards. Keep their media and playback state intact.
+    galleryEntries = [];
+    document.querySelectorAll('#albumGrid .album-open').forEach(button => {
+        const entry = mediaByTrigger.get(button);
+        if (entry) {
+            galleryEntries.push(entry);
+            button.dataset.number = String(galleryEntries.length);
+        }
+        labelAlbumButton(button);
+    });
+    activeMediaIndex = galleryEntries.findIndex(entry => entry.trigger === activeMediaTrigger);
+    updateMediaNavigation();
+}
+
 function renderAlbum(items) {
     const grid = document.getElementById('albumGrid');
     if (!grid) return;
     videoObserver?.disconnect();
     visibleVideos.clear();
-    galleryEntries = [];
-    activeMediaIndex = -1;
     grid.querySelectorAll('video').forEach(video => { video.pause(); video.removeAttribute('src'); video.load(); });
     grid.replaceChildren();
     if ('IntersectionObserver' in window) {
@@ -347,9 +484,11 @@ function renderAlbum(items) {
         }, { threshold: 0.1 });
     }
     const mediaItems = items.filter(item => item.type !== 'text_link');
-    mediaItems.forEach((item, index) => {
+    mediaItems.forEach(item => {
         const isVideo = item.type === 'video';
         const url = mediaUrl(item.url);
+        const photo = !isVideo && window.albumPhotos?.get(url);
+        const alt = typeof item.alt_text === 'string' ? item.alt_text.trim() : '';
         const card = makeElement('div', 'masonry-item skeleton');
         card.dataset.category = item.category || 'all';
         card.dataset.id = String(item.id);
@@ -358,18 +497,25 @@ function renderAlbum(items) {
         const button = makeElement('button', 'album-open');
         button.type = 'button';
         button.dataset.mediaType = card.dataset.type;
-        button.dataset.number = String(index + 1);
-        button.setAttribute('aria-label', label(isVideo ? 'open_video' : 'open_image') + ' ' + (index + 1));
         const media = makeElement(isVideo ? 'video' : 'img');
-        const loaded = () => card.classList.remove('skeleton');
-        const failed = () => {
+        const loaded = () => {
             card.classList.remove('skeleton');
-            const message = makeElement('span', 'media-error', label('media_error'));
-            message.dataset.i18n = 'media_error';
+            card.style.removeProperty('aspect-ratio');
+        };
+        const failed = () => {
+            loaded();
+            const key = url ? 'media_error' : 'media_unavailable';
+            const message = makeElement('span', 'media-error', label(key));
+            message.dataset.i18n = key;
             button.replaceChildren(message);
             if (isVideo) { videoObserver?.unobserve(media); visibleVideos.delete(media); media.pause(); }
         };
-        media.addEventListener('error', failed, { once: true });
+        media.addEventListener('error', () => {
+            if (!photo) return failed();
+            // If a preview is missing, retry once with the full-size image.
+            media.addEventListener('error', failed, { once: true });
+            media.src = url;
+        }, { once: true });
         if (isVideo) {
             media.muted = true;
             media.loop = true;
@@ -384,7 +530,7 @@ function renderAlbum(items) {
         } else {
             media.loading = 'lazy';
             media.decoding = 'async';
-            media.alt = typeof item.alt_text === 'string' ? item.alt_text : '';
+            if (photo) card.style.aspectRatio = photo.width + ' / ' + photo.height;
             media.addEventListener('load', loaded, { once: true });
         }
         button.append(media);
@@ -392,12 +538,13 @@ function renderAlbum(items) {
         grid.append(card);
         if (!url) { failed(); button.disabled = true; }
         else {
-            galleryEntries.push({ url, type: isVideo ? 'video' : 'image', trigger: button });
+            mediaByTrigger.set(button, { url, type: card.dataset.type, trigger: button, alt, photo });
             button.addEventListener('click', () => openMedia(url, isVideo ? 'video' : 'image', button));
             if (isVideo && videoObserver) videoObserver.observe(media);
-            else { if (isVideo) media.preload = 'metadata'; media.src = url; }
+            else { if (isVideo) media.preload = 'metadata'; media.src = photo?.preview || url; }
         }
     });
+    syncGalleryOrder();
     updateSectionStatus('album_items', mediaItems.length ? '' : 'empty');
     window.dispatchEvent(new Event('albumLoaded'));
 }
@@ -518,9 +665,8 @@ function clearModalMedia({ preserveMotion = false } = {}) {
     if (status) status.hidden = true;
     const download = document.getElementById('modalDownload');
     if (download) { download.hidden = true; download.removeAttribute('href'); }
-    ['modalPrev', 'modalNext'].forEach(id => { const button = document.getElementById(id); if (button) button.hidden = true; });
-    const controls = document.getElementById('modalControls');
-    if (controls) controls.hidden = true;
+    // Keep navigation visible while switching items so the focused button stays focused.
+    if (activeMediaIndex < 0) updateMediaNavigation();
 }
 
 function updateMediaNavigation() {
@@ -552,7 +698,10 @@ function openMedia(value, type, trigger, direction = 0) {
     document.querySelector('#mediaModal .modal-body').dataset.mediaType = type;
     node.style.display = 'block';
     node.src = url;
-    if (type === 'image') node.alt = trigger?.querySelector('img')?.alt || '';
+    if (type === 'image') {
+        const entry = mediaByTrigger.get(trigger);
+        node.alt = entry?.alt || entry?.photo?.[currentLanguage()] || '';
+    }
     const download = document.getElementById('modalDownload');
     if (download) { download.href = url; download.textContent = label('open_file'); download.hidden = type !== 'pdf'; }
     activeMediaIndex = galleryEntries.findIndex(entry => entry.trigger === trigger && entry.url === url && entry.type === type);
@@ -617,6 +766,7 @@ async function loadAdminTools() {
             window.Sortable ? Promise.resolve() : loadScript('vendor/Sortable.min.js')
         ]);
         await loadScript('admin-mode.js');
+        if (!document.body.classList.contains('admin-mode')) throw new Error('Editor unavailable');
         status.remove();
     } catch (_) {
         const message = makeElement('p', '', label('editor_error'));
@@ -629,6 +779,16 @@ async function loadAdminTools() {
     }
 }
 
+function applySection(table, data) {
+    cache[table] = data;
+    if (table === 'settings') renderSettings(data);
+    if (table === 'skill_items') renderSkills(data);
+    if (table === 'album_items') renderAlbum(data);
+    if ((table === 'experience_items' || table === 'project_links') && cache.experience_items) {
+        renderExperience(cache.experience_items);
+    }
+}
+
 async function fetchTable(table) {
     const previous = requests[table];
     if (previous) previous.controller.abort();
@@ -638,9 +798,13 @@ async function fetchTable(table) {
     let timeout;
     try {
         const operation = (async () => {
-            const ordering = table === 'settings' ? '' : '&order=sort_order,id';
-            const response = await fetch(SUPABASE_URL + '/rest/v1/' + table + '?select=*' + ordering, {
-                headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY },
+            const resource = table === 'project_links' ? 'album_items' : table;
+            const query = new URLSearchParams({ select: '*' });
+            if (table !== 'settings') query.set('order', 'sort_order,id');
+            if (table === 'project_links') query.set('type', 'eq.text_link');
+            if (table === 'album_items') query.set('or', '(type.neq.text_link,type.is.null)');
+            const response = await fetch(SUPABASE_URL + '/rest/v1/' + resource + '?' + query, {
+                headers: { apikey: SUPABASE_KEY },
                 signal: request.controller.signal
             });
             if (!response.ok) throw new Error('HTTP ' + response.status);
@@ -653,20 +817,24 @@ async function fetchTable(table) {
             request.controller.signal.addEventListener('abort', () => reject(new Error('Request aborted')), { once: true });
         });
         const data = await Promise.race([operation, deadline]);
-        if (requests[table] !== request) return;
-        cache[table] = data;
-        if (table === 'settings') renderSettings(data);
-        if (table === 'experience_items') renderExperience(data);
-        if (table === 'skill_items') renderSkills(data);
-        if (table === 'album_items') {
-            renderAlbum(data);
-            if (cache.experience_items) renderExperience(cache.experience_items);
-        } else updateSectionStatus(table, data.length ? '' : 'empty');
+        if (requests[table] !== request) return 'superseded';
+        applySection(table, data);
+        if (table !== 'album_items') {
+            const hasContent = data.length || table === 'project_links' || (table === 'experience_items' && cvCards.length);
+            updateSectionStatus(table, hasContent ? '' : 'empty');
+        }
         applyLanguage(currentLanguage());
+        return 'loaded';
     } catch (error) {
-        if (requests[table] !== request) return;
+        if (requests[table] !== request) return 'superseded';
+        const backup = window.PortfolioBackup?.[table];
+        if (!cache[table] && backup) {
+            applySection(table, backup);
+            applyLanguage(currentLanguage());
+        }
         updateSectionStatus(table, 'error');
         console.warn('Unable to load portfolio section:', table);
+        return 'failed';
     } finally {
         clearTimeout(timeout);
         if (requests[table] === request) delete requests[table];
@@ -674,12 +842,23 @@ async function fetchTable(table) {
 }
 
 async function fetchDynamicData(selectedTables = tables) {
-    const selected = Array.isArray(selectedTables) ? selectedTables.filter(table => tables.includes(table)) : tables;
-    await Promise.allSettled(selected.map(fetchTable));
-    window.dispatchEvent(new Event('dynamicDataLoaded'));
+    const requested = Array.isArray(selectedTables) ? tables.filter(table => selectedTables.includes(table)) : tables;
+    const results = await Promise.allSettled(requested.map(fetchTable));
+    // A newer request owns its table's state, including the decision to re-enable editing.
+    const selected = requested.filter((_, index) => results[index].value !== 'superseded');
+    const failed = selected.filter(table => sectionStates[table] === 'error' || sectionStates[table] === 'loading'
+        || results[requested.indexOf(table)].status === 'rejected');
+    const detail = { selected, failed };
+    window.dispatchEvent(new CustomEvent('dynamicDataLoaded', { detail }));
+    return detail;
 }
 
 function initializePortfolio() {
+    // Keep the Vietnamese résumé readable in the HTML, even before scripts load.
+    document.querySelectorAll('main [data-en]:not([data-vi])').forEach(node => {
+        node.dataset.vi = node.textContent.trim();
+    });
+    window.addEventListener('albumOrderChanged', syncGalleryOrder);
     const modal = document.getElementById('mediaModal');
     if (modal) {
         mediaDialog = portfolio.createDialog(modal, {
@@ -771,8 +950,6 @@ function initializePortfolio() {
     const setTheme = () => {
         document.body.toggleAttribute('data-theme', dark);
         if (dark) document.body.setAttribute('data-theme', 'dark');
-        const icon = themeSwitch?.querySelector('i');
-        if (icon) icon.className = dark ? 'fas fa-sun' : 'fas fa-moon';
         themeSwitch?.setAttribute('aria-pressed', String(dark));
     };
     setTheme();
@@ -818,9 +995,9 @@ function initializePortfolio() {
     if (title && !title.textContent.trim()) title.textContent = 'HÀ NGỌC';
     renderSettings([]);
     fetchDynamicData();
-    let adminMode = false;
-    try { adminMode = sessionStorage.getItem('adminMode') === 'true'; } catch (_) { /* Public view. */ }
-    if (adminMode) loadAdminTools();
+    try {
+        if (sessionStorage.getItem('adminMode') === 'true') loadAdminTools();
+    } catch (_) { /* Public view also works with browser storage disabled. */ }
 }
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initializePortfolio, { once: true });
