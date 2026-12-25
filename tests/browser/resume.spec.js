@@ -63,6 +63,11 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
             for (const name of ['EyesPlus Media', 'VFC', 'SJC Trường Hoàng', 'SVM Media']) {
                 await expect(grid.getByRole('heading', { name, exact: true })).toBeVisible();
             }
+            const channel = grid.locator('.bento-card').filter({ hasText: 'EyesPlus Media' }).getByRole('link');
+            await expect(channel).toHaveAccessibleName(lang === 'en' ? 'TikTok channel · Ngọc Xíu Hon' : 'Kênh TikTok · Ngọc Xíu Hon');
+            await expect(channel).toHaveAttribute('href', 'https://www.tiktok.com/@eyeplus.xiuhonmukbang');
+            await expect(channel).toHaveAttribute('target', '_blank');
+            await expect(channel).toHaveAttribute('rel', 'noopener noreferrer');
             await expect(grid.locator('.bento-card').filter({ hasText: 'VFC' }).locator('.role')).toHaveText(
                 lang === 'en' ? 'Television actress' : 'Diễn viên phim truyền hình');
             await expect(page.locator('#skillsGrid .skill-card')).toBeVisible();

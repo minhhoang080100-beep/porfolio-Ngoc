@@ -78,8 +78,9 @@ test('API content remains literal text, quoted translations survive, executable 
     assert.equal(doc.querySelector('.bento-card[data-id] .role').textContent, data.experience_items[0].role_en);
     assert.equal(doc.querySelector('.skill-card p').textContent, data.skill_items[0].desc_en);
     assert.equal(doc.querySelector('.skill-icon').getAttribute('onmouseover'), null);
-    assert.equal(doc.querySelectorAll('.bento-project-link').length, 1);
-    assert.equal(doc.querySelector('.bento-project-link').textContent, '<svg onload=alert(1)>');
+    const projects = doc.querySelectorAll('[data-source="supabase"] .bento-project-link');
+    assert.equal(projects.length, 1);
+    assert.equal(projects[0].textContent, '<svg onload=alert(1)>');
     assert.equal(doc.querySelector('.bento-card svg'), null);
     assert.equal(doc.querySelectorAll('.album-open')[1].disabled, true);
     assert.equal(doc.querySelector('[src^="data:"], [href^="javascript:"]'), null);

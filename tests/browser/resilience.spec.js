@@ -84,7 +84,7 @@ test('an unavailable album does not block projects or reload them on retry', asy
     });
     await page.goto('/');
     await expect(page.locator('#status-album_items button')).toBeVisible();
-    await expect(page.locator('.bento-project-link')).toHaveText('Campaign "Stories"');
+    await expect(page.locator('[data-source="supabase"] .bento-project-link')).toHaveText('Campaign "Stories"');
     await expect(page.locator('#experience .section-status.error')).toHaveCount(0);
     fail = false;
     await page.locator('#status-album_items button').click();
@@ -107,7 +107,9 @@ test('saved contacts and working video links survive an outage, then live empty 
     await expect(page.locator('#contactInfo a')).toHaveCount(4);
     await expect(page.locator('#emailItem')).toHaveAttribute('href', /^mailto:/);
     await expect(page.locator('#experience .bento-card')).toHaveCount(11);
-    const links = page.locator('#experience .bento-project-link');
+    const links = page.locator('#experience [data-source="supabase"] .bento-project-link');
+    const channel = page.locator('#experience a[href="https://www.tiktok.com/@eyeplus.xiuhonmukbang"]');
+    await expect(channel).toBeVisible();
     await expect(links).toHaveCount(29);
     const urls = await links.evaluateAll(nodes => nodes.map(a => a.href));
     expect(new Set(urls).size).toBe(urls.length);
@@ -119,6 +121,7 @@ test('saved contacts and working video links survive an outage, then live empty 
     await expect(links).toHaveCount(0);
     await page.locator('#status-experience_items button').click();
     await expect(page.locator('#experience .bento-card')).toHaveCount(3);
+    await expect(channel).toBeVisible();
     await page.locator('#status-settings button').click();
     await expect(page.locator('#contactInfo a')).toHaveCount(1);
     await expect(page.locator('#contactInfo [data-cv-link]')).toBeVisible();
@@ -134,7 +137,7 @@ test('replacing broken or duplicate videos preserves both the new URLs and custo
         ...tables, album_items: items, experience_items: [{ id: 14, company: 'MENOW' }, { id: 15, company: 'Freelance' }]
     } });
     await page.goto('/');
-    await expect(page.locator('.bento-project-link')).toHaveText(items.map(row => 'New clip ' + row.id));
+    await expect(page.locator('[data-source="supabase"] .bento-project-link')).toHaveText(items.map(row => 'New clip ' + row.id));
     expect(errors).toEqual([]);
 });
 
@@ -154,6 +157,6 @@ test('stale project data locks experience editing until the independent retry su
     fail = false;
     await page.locator('#status-project_links button').click();
     await expect(page.locator('#experienceGrid .admin-item-edit')).toBeEnabled();
-    await expect(page.locator('.bento-project-link')).toHaveCount(1);
+    await expect(page.locator('[data-source="supabase"] .bento-project-link')).toHaveCount(1);
     expect(errors).toEqual([]);
 });

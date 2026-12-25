@@ -113,7 +113,7 @@ test('an empty DELETE result keeps the project link removal pending until a conf
         }
     });
     await login(page);
-    const project = page.locator('.bento-project-link');
+    const project = page.locator('[data-source="supabase"] .bento-project-link');
     await expect(project).toHaveText('Project link');
     await page.locator('#experienceGrid .admin-item-edit').first().click();
     const remove = page.locator('#expLinksList .admin-item-delete');
