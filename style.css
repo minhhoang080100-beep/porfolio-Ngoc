@@ -578,6 +578,7 @@ h1, h2, h3, h4 {
 .bento-project-link > span {
     min-width: 0;
     overflow-wrap: anywhere;
+    text-wrap: pretty;
     text-decoration: underline;
     text-decoration-color: transparent;
     text-underline-offset: 0.22em;

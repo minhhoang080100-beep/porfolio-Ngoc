@@ -114,8 +114,27 @@ test('saved contacts and working video links survive an outage, then live empty 
     const urls = await links.evaluateAll(nodes => nodes.map(a => a.href));
     expect(new Set(urls).size).toBe(urls.length);
     await expect(page.locator('#experience [data-id="8"] .bento-project-link')).toHaveCount(4);
-    await expect(page.locator('#experience [data-id="14"] .bento-project-link')).toHaveText('@menow.mall');
+    await expect(page.locator('#experience [data-id="14"] .bento-project-link')).toHaveText('MENOW Setting Powder Under Flash');
     await expect(page.locator('#experience [data-id="15"] a')).toHaveCount(0);
+    const english = await links.allInnerTexts();
+    await page.locator('#lang-switch').click();
+    for (const [video, title] of [
+        ['7592192525230804246', 'Bí mật dưới đế giày'],
+        ['7653331490595540245', 'Khám phá 100 món buffet Wulong'],
+        ['7624510669374672135', 'Vừa vào công ty đã chọn phe'],
+        ['7629167884442356999', 'Xoài Thái hay xoài Đài?'],
+        ['7621907685453171976', 'Mẹo cuốn bánh phở không bị rách'],
+        ['7644018841747492113', 'Thử sức chứa cốp xe MG5'],
+        ['7659973198951320839', '3 tính năng nổi bật của Honda City RS'],
+        ['7644521494957083912', 'Phấn phủ MENOW dưới ánh đèn flash']
+    ]) {
+        await expect(page.locator(`#experience a[href$="/video/${video}"]`)).toHaveText(title);
+    }
+    const vietnamese = await links.allInnerTexts();
+    expect(vietnamese.every((title, i) => title && english[i] && title !== english[i])).toBe(true);
+    await page.locator('#lang-switch').click();
+    await expect(links).toHaveText(english);
+    expect(await links.evaluateAll(nodes => nodes.map(a => a.href))).toEqual(urls);
     await expect(page.locator('#experience #status-project_links button')).toBeVisible();
     failing.clear();
     await page.locator('#status-project_links button').click();
@@ -126,6 +145,36 @@ test('saved contacts and working video links survive an outage, then live empty 
     await page.locator('#status-settings button').click();
     await expect(page.locator('#contactInfo a')).toHaveCount(1);
     await expect(page.locator('#contactInfo [data-cv-link]')).toBeVisible();
+    expect(errors).toEqual([]);
+});
+
+test('project titles follow the original video and respect later title or URL edits', async ({ page }) => {
+    const item = {
+        id: 96, experience_id: 14, type: 'text_link',
+        url: 'https://www.tiktok.com/@menow.mall/video/7644521494957083912?share=1',
+        file_path: JSON.stringify({ title: 'Menow 2' })
+    };
+    const errors = await mockData(page, { tables: {
+        ...tables, album_items: [item], experience_items: [{ id: 14, company: 'MENOW' }]
+    } });
+    await page.goto('/');
+    const link = page.locator('#experience [data-id="14"] .bento-project-link');
+    await expect(link).toHaveText('MENOW Setting Powder Under Flash');
+    await page.locator('#lang-switch').click();
+    await expect(link).toHaveText('Phấn phủ MENOW dưới ánh đèn flash');
+    await expect(link).toHaveAttribute('href', item.url);
+
+    item.file_path = JSON.stringify({ title: 'Edited caption' });
+    await page.evaluate(() => window.fetchDynamicData(['project_links']));
+    await expect(link).toHaveText('Edited caption');
+    await page.locator('#lang-switch').click();
+    await expect(link).toHaveText('Edited caption');
+
+    item.url = 'https://www.tiktok.com/@menow.mall/video/1234567890123456789';
+    item.file_path = JSON.stringify({ title: 'Menow 2' });
+    await page.evaluate(() => window.fetchDynamicData(['project_links']));
+    await expect(link).toHaveAttribute('href', item.url);
+    await expect(link).toHaveText('Menow 2');
     expect(errors).toEqual([]);
 });
 

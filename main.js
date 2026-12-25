@@ -301,23 +301,6 @@ const unavailableShorts = new Set(['p8PLdYYSVJs', 'dS_h2QjO4dg']);
 const unavailableTikToks = new Set(['7628098678791687431', '7572503128306699537']);
 const originalProjects = new Map((window.PortfolioBackup?.project_links || []).map(row => [row.id, row]));
 
-function projectName(row, url, title) {
-    const original = originalProjects.get(row.id);
-    if (!original || original.url !== url.origin + url.pathname || title !== JSON.parse(original.file_path).title) {
-        return title;
-    }
-    const account = url.pathname.split('/')[1];
-    const order = title.match(/\d+$/)?.[0];
-    if (account === '@menow.mall' || account === '@linhchihihihi_') return account;
-    const series = {
-        '@nhungcoem': 'Những cô em', '@cskh.truonghoang': 'Em Cúc CSKH',
-        '@cuondelingonmely': 'Cô Thạo U50', '@monngonnhacuondeli': 'Cô em Cuốn Deli',
-        '@lilymiumiu': '@lilymiumiu', '@mghadong938quangtrung': 'MG Hà Đông',
-        '@hondaotophamvandong': 'Honda Phạm Văn Đồng'
-    }[account];
-    return series && order ? series + ' · ' + order.padStart(2, '0') : title;
-}
-
 function projectLinks(items) {
     const groups = new Map(items.map(item => [String(item.id), []]));
     const entries = (cache.project_links || []).filter(row =>
@@ -333,8 +316,11 @@ function projectLinks(items) {
             unavailableTikToks.has(url.pathname.match(/\/video\/(\d+)\/?$/)?.[1])) continue;
         let metadata;
         try { metadata = JSON.parse(row.file_path); } catch (_) { /* Legacy links have no metadata. */ }
-        const title = typeof metadata?.title === 'string' ? projectName(row, url, metadata.title) : '';
-        groups.get(String(row.experience_id)).push({ url: url.href, title, preview: metadata?.preview_image });
+        const title = typeof metadata?.title === 'string' ? metadata.title : '';
+        // Ignore tracking parameters but respect a new video or an edited title.
+        const original = originalProjects.get(row.id);
+        const titles = original?.url === path && original.titles?.source === title ? original.titles : null;
+        groups.get(String(row.experience_id)).push({ url: url.href, title, titles, preview: metadata?.preview_image });
     }
     return groups;
 }
@@ -361,8 +347,13 @@ function renderExperience(items) {
             link.href = project.url;
             link.target = '_blank';
             link.rel = 'noopener noreferrer';
-            const title = makeElement('span', '', project.title || label('project_link'));
-            if (!project.title) title.dataset.i18n = 'project_link';
+            const title = makeElement('span');
+            if (project.titles) bilingual(title, project.titles.vi, project.titles.en);
+            else if (project.title) title.textContent = project.title;
+            else {
+                title.dataset.i18n = 'project_link';
+                title.textContent = label('project_link');
+            }
             const icon = makeElement('i', 'fas fa-link');
             icon.setAttribute('aria-hidden', 'true');
             link.append(icon, title);
