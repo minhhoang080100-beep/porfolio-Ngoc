@@ -204,18 +204,19 @@ test('every CV link follows settings updates and falls back to the packaged file
     assert.equal(app.doc.activeElement, contact);
     app.data.settings = [];
     await app.w.fetchDynamicData(['settings']);
-    for (const link of links) assert.equal(link.href, 'https://portfolio.example/Nguyen-Ha-Ngoc-CV.pdf?v=2026');
+    for (const link of links) assert.equal(link.href, 'https://portfolio.example/Nguyen-Ha-Ngoc-CV.pdf?v=20261225');
 });
 
 test('CV links replace the retired PDF with query parameters but preserve new uploads', async t => {
     const app = setup(t);
     await app.ready;
     const storage = app.w.Portfolio.config.supabaseUrl + '/storage/v1/object/public/media/';
-    const current = 'https://portfolio.example/Nguyen-Ha-Ngoc-CV.pdf?v=2026';
+    const current = 'https://portfolio.example/Nguyen-Ha-Ngoc-CV.pdf?v=20261225';
     const next = storage + 'cv_next.pdf?download=resume.pdf#page=2';
     for (const [value, expected] of [
         [storage + 'cv_1784604346822.pdf?download=resume.pdf#page=1', current],
         ['/Nguyen-Ha-Ngoc-CV.pdf', current],
+        ['/Nguyen-Ha-Ngoc-CV.pdf?v=2026', current],
         [next, next]
     ]) {
         app.data.settings = [{ key: 'cv_url', value }];
@@ -386,17 +387,43 @@ test('the CV updates default project captions and skills without replacing later
     const app = setup(t, { data });
     await app.ready;
     const doc = app.doc;
-    assert.equal(doc.querySelector('[data-id="11"] .role').textContent, 'Actress · 2–6 million views per video');
+    assert.equal(doc.querySelector('[data-id="11"] .project-summary').textContent, 'Actress');
     assert.equal(doc.querySelector('[data-id="11"] a').href, 'https://example.com/svm');
     assert.equal(doc.querySelector('[data-id="12"] .role').textContent, 'New role');
     assert.match(doc.querySelector('.skill-card p').textContent, /affiliate/);
     doc.getElementById('lang-switch').click();
-    assert.equal(doc.querySelector('[data-id="11"] .role').textContent, 'Diễn viên · 2–6 triệu lượt xem/video');
+    assert.equal(doc.querySelector('[data-id="11"] .project-summary').textContent, 'Diễn viên');
     assert.equal(doc.querySelector('.skill-card p').textContent, 'Mô tả đã chỉnh sửa');
     assert.equal(doc.querySelector('.skill-card h3').textContent, 'Sản xuất video');
     data.skill_items[0].title_en = 'Video production';
     await app.w.fetchDynamicData(['skill_items']);
     assert.equal(doc.querySelector('.skill-card h3').textContent, 'Sản xuất video');
+});
+
+test('SVM views follow distinct TikTok videos across share links, renames and replacements', async t => {
+    const data = fixture();
+    data.experience_items = [{ id: 11, company: 'SVM Media Company', role_vi: 'Video Creator', role_en: 'Video Creator' }];
+    data.album_items = [
+        'https://www.tiktok.com/@lilymiumiu/video/7592192525230804246?share=1',
+        'https://www.tiktok.com/@lilymiumiu/video/7591086371020852502',
+        'https://www.tiktok.com/@lilymiumiu/video/7591833443890187542',
+        'https://m.tiktok.com/@linhchihihihi_/video/7594436987289947414/#clip'
+    ].map((url, i) => ({ id: 81 + i, experience_id: 11, type: 'text_link', url, file_path: '{"title":"Edited title"}' }));
+    const { doc, w, ready } = setup(t, { data });
+    await ready;
+    const summary = () => doc.querySelector('[data-id="11"] .project-summary').textContent;
+    const views = () => Array.from(doc.querySelectorAll('.project-views'), n => n.textContent);
+    assert.equal(summary(), 'Actress · 16M+ views across 4 featured videos');
+    assert.equal(doc.querySelector('[data-id="11"] .role').dataset.en, 'Actress');
+    assert.deepEqual(views(), ['246,800 views', '1.6M views', '9.2M views', '5.3M views']);
+    data.album_items[0].url = data.album_items[1].url;
+    await w.fetchDynamicData(['project_links']);
+    assert.equal(summary(), 'Actress');
+    data.album_items[0].url = 'https://example.com/video/7592192525230804246';
+    data.album_items[1].url = 'https://www.tiktok.com/@lilymiumiu/video/123456789';
+    await w.fetchDynamicData(['project_links']);
+    assert.equal(summary(), 'Actress');
+    assert.deepEqual(views(), ['9.2M views', '5.3M views']);
 });
 
 test('language and theme remain usable when preference storage is disabled', async t => {

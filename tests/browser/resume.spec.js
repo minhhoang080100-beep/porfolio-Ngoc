@@ -2,7 +2,7 @@ const { test, expect } = require('@playwright/test');
 const { readFileSync } = require('node:fs');
 const path = require('node:path');
 const { mockData, login, tables } = require('./fixtures');
-const packagedCV = 'Nguyen-Ha-Ngoc-CV.pdf?v=2026';
+const packagedCV = 'Nguyen-Ha-Ngoc-CV.pdf?v=20261225';
 
 // Public settings before the 2026 refresh. The IDs and timestamps are exact.
 // Only the introductions are abbreviated, preserving their original prefixes.

@@ -250,7 +250,8 @@ function renderSettings(items) {
     }
     const packagedCV = mediaUrl(portfolio.profile.cv_url);
     const savedCV = mediaUrl(values.cv_url);
-    const url = !savedCV || savedCV === packagedCV.split('?')[0] ? packagedCV : savedCV;
+    const cvPath = packagedCV.split('?')[0];
+    const url = !savedCV || savedCV === cvPath || savedCV === cvPath + '?v=2026' ? packagedCV : savedCV;
     document.querySelectorAll('[data-cv-link]').forEach(link => {
         // A locally opened index.html can still use its trusted static PDF link.
         if (!url) { link.onclick = null; return; }
@@ -273,7 +274,7 @@ const projectCaptions = new Map([
     ['SJC Truong Hoang', ['SJC Trường Hoàng', 'Viết kịch bản, quay dựng và dẫn kênh F&B', 'Scriptwriter, video producer and host for F&B brands', '2025 – 2026']],
     ['Cô thạo U50 bán cuốn', ['Cô Thạo U50 bán cuốn', 'Sáng tạo video', 'Video creator']],
     ['Cô em cuốn Deli', ['Cô em Cuốn Deli', 'VJ và sáng tạo nội dung', 'Video host & creator']],
-    ['SVM Media Company', ['SVM Media', 'Diễn viên · 2–6 triệu lượt xem/video', 'Actress · 2–6 million views per video', '2025 – Nay']],
+    ['SVM Media Company', ['SVM Media', 'Diễn viên', 'Actress', '2025 – Nay']],
     ['Kim Lien Group - MG Hà Đông', ['Kim Liên Group · MG Hà Đông', 'VJ', 'Video host']],
     ['Kim Lien Group - Honda', ['Kim Liên Group · Honda', 'VJ', 'Video host']],
     ['MENOW', ['MENOW', 'VJ sản phẩm làm đẹp', 'Beauty product host']],
@@ -301,6 +302,26 @@ const unavailableShorts = new Set(['p8PLdYYSVJs', 'dS_h2QjO4dg']);
 const unavailableTikToks = new Set(['7628098678791687431', '7572503128306699537']);
 const originalProjects = new Map((window.PortfolioBackup?.project_links || []).map(row => [row.id, row]));
 
+// TikTok play counts on 2026-12-25. A replacement URL must not inherit the old video's views.
+const svmViews = new Map([
+    ['7592192525230804246', 246800],
+    ['7591086371020852502', 1600000],
+    ['7591833443890187542', 9200000],
+    ['7594436987289947414', 5300000]
+]);
+
+function viewLabel(views) {
+    const count = views >= 1000000 ? views / 1000000 : views;
+    const vi = count.toLocaleString('vi-VN') + (views >= 1000000 ? ' triệu' : '');
+    const en = count.toLocaleString('en-US') + (views >= 1000000 ? 'M' : '');
+    const badge = makeElement('small', 'project-views');
+    const eye = makeElement('i', 'fa-regular fa-eye');
+    eye.setAttribute('aria-hidden', 'true');
+    badge.append(eye, bilingual(makeElement('span'), vi, en),
+        bilingual(makeElement('span', 'visually-hidden'), ' lượt xem', ' views'));
+    return badge;
+}
+
 function projectLinks(items) {
     const groups = new Map(items.map(item => [String(item.id), []]));
     const entries = (cache.project_links || []).filter(row =>
@@ -312,15 +333,16 @@ function projectLinks(items) {
         if (row.id === 99 && menow && path === menow.url.split(/[?#]/)[0]) continue;
         if (['youtube.com', 'www.youtube.com'].includes(url.hostname) &&
             url.pathname.startsWith('/shorts/') && unavailableShorts.has(url.pathname.split('/')[2])) continue;
-        if ((url.hostname === 'tiktok.com' || url.hostname.endsWith('.tiktok.com')) &&
-            unavailableTikToks.has(url.pathname.match(/\/video\/(\d+)\/?$/)?.[1])) continue;
+        const videoId = url.hostname === 'tiktok.com' || url.hostname.endsWith('.tiktok.com')
+            ? url.pathname.match(/\/video\/(\d+)\/?$/)?.[1] : undefined;
+        if (unavailableTikToks.has(videoId)) continue;
         let metadata;
         try { metadata = JSON.parse(row.file_path); } catch (_) { /* Legacy links have no metadata. */ }
         const title = typeof metadata?.title === 'string' ? metadata.title : '';
         // Ignore tracking parameters but respect a new video or an edited title.
         const original = originalProjects.get(row.id);
         const titles = original?.url === path && original.titles?.source === title ? original.titles : null;
-        groups.get(String(row.experience_id)).push({ url: url.href, title, titles, preview: metadata?.preview_image });
+        groups.get(String(row.experience_id)).push({ url: url.href, title, titles, videoId, preview: metadata?.preview_image });
     }
     return groups;
 }
@@ -340,9 +362,21 @@ function renderExperience(items) {
         const card = makeElement('div', 'bento-card');
         card.dataset.source = 'supabase';
         card.dataset.id = String(item.id);
-        card.append(makeElement('h3', '', item.company), bilingual(makeElement('p', 'role'), item.role_vi, item.role_en), makeElement('span', 'year', item.year));
+        const group = projects.get(String(item.id));
+        const role = bilingual(makeElement('span', 'role'), item.role_vi, item.role_en);
+        const summary = makeElement('p', 'project-summary');
+        summary.append(role);
+        const measured = new Set(group.map(project => project.videoId).filter(id => svmViews.has(id)));
+        // Keep the aggregate out of the editable role, and show it only with all four distinct clips.
+        if (item.company === 'SVM Media' && measured.size === svmViews.size) {
+            const millions = Math.floor([...svmViews.values()].reduce((sum, count) => sum + count, 0) / 1000000);
+            summary.append(bilingual(makeElement('span'),
+                ` · ${millions} triệu+ lượt xem trên ${measured.size} video tiêu biểu`,
+                ` · ${millions}M+ views across ${measured.size} featured videos`));
+        }
+        card.append(makeElement('h3', '', item.company), summary, makeElement('span', 'year', item.year));
         const links = makeElement('div', 'bento-links-container');
-        projects.get(String(item.id)).forEach(project => {
+        group.forEach(project => {
             const link = makeElement('a', 'bento-project-link');
             link.href = project.url;
             link.target = '_blank';
@@ -357,10 +391,13 @@ function renderExperience(items) {
             const icon = makeElement('i', 'fas fa-link');
             icon.setAttribute('aria-hidden', 'true');
             link.append(icon, title);
+            if (svmViews.has(project.videoId)) link.append(viewLabel(svmViews.get(project.videoId)));
             attachLinkPreview(link, project.preview);
             links.append(link);
         });
         if (links.childElementCount) card.append(links);
+        if (measured.size) card.append(bilingual(makeElement('small', 'project-stats-date'),
+            'Lượt xem TikTok ngày 25/12/2026', 'TikTok views as of Dec 25, 2026'));
         fragment.append(card);
     });
     grid.replaceChildren(fragment);

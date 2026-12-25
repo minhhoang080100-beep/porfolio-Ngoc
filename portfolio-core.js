@@ -13,7 +13,7 @@
         hero_subtitle: document.querySelector('[data-i18n="hero_subtitle"]')?.textContent.trim() || '',
         intro_vi: document.querySelector('[data-i18n="hero_intro"]')?.textContent.trim() || '',
         intro_en: 'Hi, I\'m Hà Ngọc — a Digital Creator, VJ, and freelance Actress. My passion lies in breathing life into brand stories, connecting them with audiences in the most natural and creative ways. Combining a sharp mindset for content with confidence on camera, I can handle end-to-end Social Media projects — from brainstorming and scripting to on-screen performance. Professionalism and adaptability are the core values I bring to every collaboration.',
-        cv_url: 'Nguyen-Ha-Ngoc-CV.pdf?v=2026'
+        cv_url: 'Nguyen-Ha-Ngoc-CV.pdf?v=20261225'
     });
 
     function profileSettings(rows) {

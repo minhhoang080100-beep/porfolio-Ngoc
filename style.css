@@ -494,11 +494,16 @@ h1, h2, h3, h4 {
     letter-spacing: -0.5px;
 }
 
-.bento-card .role {
+.bento-card p.role,
+.bento-card .project-summary {
     font-weight: 600;
     color: var(--primary-ink);
     margin-bottom: 1.2rem; /* Increased margin since year is hidden */
     font-size: 0.95rem;
+}
+
+.project-summary:has(.role + span) {
+    text-wrap: balance;
 }
 
 .bento-card .year {
@@ -568,7 +573,7 @@ h1, h2, h3, h4 {
     box-shadow: 0 6px 14px rgba(167, 208, 246, 0.22);
 }
 
-.bento-project-link i {
+.bento-project-link > i {
     margin-right: 8px;
     color: inherit;
     font-size: 0.85rem;
@@ -584,6 +589,49 @@ h1, h2, h3, h4 {
     text-underline-offset: 0.22em;
     text-decoration-thickness: 1px;
     transition: text-decoration-color 0.2s ease;
+}
+
+.bento-links-container:has(.project-views) {
+    container-type: inline-size;
+}
+
+.bento-project-link:has(.project-views) {
+    width: 100%;
+    padding-inline: 14px;
+}
+
+@container (max-width: 265px) {
+    .bento-project-link:has(.project-views) > i {
+        display: none;
+    }
+}
+
+.project-views {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin-left: auto;
+    padding-left: 10px;
+    font-size: 0.8rem;
+    font-weight: 500;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.project-stats-date {
+    display: block;
+    margin-top: 12px;
+    color: var(--text-light);
+    font-size: 0.8rem;
 }
 
 .bento-project-link::after {

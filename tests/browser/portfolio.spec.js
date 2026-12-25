@@ -324,7 +324,7 @@ test('a failed photo exposes a recovery link and CV keeps its link without galle
     await page.locator('.btn-cv').first().click();
     await expect(page.locator('#modalPdf')).toBeVisible();
     await expect(page.locator('#modalDownload')).toBeVisible();
-    await expect(page.locator('#modalDownload')).toHaveAttribute('href', /Nguyen-Ha-Ngoc-CV\.pdf\?v=2026$/);
+    await expect(page.locator('#modalDownload')).toHaveAttribute('href', /Nguyen-Ha-Ngoc-CV\.pdf\?v=20261225$/);
     await expect(page.locator('#modalControls')).toBeHidden();
     await expect(page.locator('#modalCounter')).toBeHidden();
     expect(errors).toEqual([]);

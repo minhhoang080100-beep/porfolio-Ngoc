@@ -2,7 +2,7 @@
 
 Website HTML/CSS/JavaScript đọc nội dung từ Supabase và cho phép quản trị viên chỉnh sửa trực tiếp. Giao diện hỗ trợ tiếng Việt và tiếng Anh, chế độ sáng và tối.
 
-**Hồ sơ 2026** dùng bản PDF tại `Nguyen-Ha-Ngoc-CV.pdf`. Cả ba nút xem CV dùng đường dẫn `Nguyen-Ha-Ngoc-CV.pdf?v=2026` để trình duyệt tải phiên bản mới. Bản này giữ trang `/admin` với PIN cũ và không cần cài đặt Auth, tạo bảng hay chạy SQL. PIN chỉ điều khiển giao diện chỉnh sửa trong trình duyệt.
+**Hồ sơ 2026** dùng bản PDF tại `Nguyen-Ha-Ngoc-CV.pdf`. Cả ba nút xem CV dùng đường dẫn `Nguyen-Ha-Ngoc-CV.pdf?v=20261225` để trình duyệt tải phiên bản mới. Bản này giữ trang `/admin` với PIN cũ và không cần cài đặt Auth, tạo bảng hay chạy SQL. PIN chỉ điều khiển giao diện chỉnh sửa trong trình duyệt.
 
 **Chạy trên máy**
 
@@ -67,6 +67,7 @@ Website chính thức ở [portfolio-ngoc.vercel.app](https://portfolio-ngoc.ver
 - Khi thay hoặc gỡ nội dung Album, cập nhật `portfolio-backup.js`, các mục trong `album-photos.js`, tệp trong `album/` và danh sách phát hành trong `scripts/build.mjs` rồi dựng lại trang. URL mới vẫn dùng tệp gốc cho đến khi có bản xem trước khớp URL.
 - Phần Kinh nghiệm dùng chung một lưới thẻ cho công việc và dự án. Hai thẻ EyesPlus Media và VFC nằm trong `index.html`. Nếu Supabase có thẻ cùng tên, trang ưu tiên thẻ đó và các liên kết video theo ID. Với thứ tự ban đầu, SVM Media và SJC Trường Hoàng đứng trước các nhóm video. Khi sắp xếp lại các nhóm trong trình chỉnh sửa, trang dùng thứ tự đã lưu.
 - Tiêu đề tiếng Việt và tiếng Anh của 27 video nằm trong `project_links` ở `portfolio-backup.js`. Trang dùng cặp tiêu đề này khi ID, đường dẫn video (bỏ qua tham số chia sẻ) và tên gốc còn khớp. Khi đổi tên hoặc thay video trong trình chỉnh sửa, tên bạn lưu sẽ hiển thị ở cả hai ngôn ngữ. Để thêm bản dịch, cập nhật tên gốc, đường dẫn và hai tiêu đề tương ứng trong bản dự phòng.
+- Số lượt xem của 4 video SVM Media được đối chiếu trên TikTok ngày 25/12/2026. Trang lấy số liệu từ `svmViews` trong `main.js` theo ID video và chỉ hiện tổng khi có đủ 4 video khác nhau. Khi cập nhật, kiểm tra lại cả 4 video và thay số liệu, ngày hiển thị, CV và phiên bản đường dẫn PDF.
 - Trang và trình chỉnh sửa dùng phần giới thiệu tiếng Việt, tiếng Anh và chức danh đã lưu trong `settings`. Trong lúc chờ tải hoặc khi thiếu dữ liệu, trang dùng phần giới thiệu tiếng Việt và chức danh trong `index.html`, bản tiếng Anh trong `portfolio-core.js`. Khi sửa lời giới thiệu, cập nhật cả bản mặc định tương ứng để các nút bên dưới giữ nguyên vị trí khi dữ liệu tải xong. Hàm `profileSettings` chỉ thay đường dẫn PDF cũ bằng tệp CV đóng gói.
 - `projectDetails` và `skillDetails` trong `main.js` bổ sung nội dung theo CV cho các nhóm dự án và thẻ kỹ năng mặc định. Bản web không tự ghi lại dữ liệu khi tải trang. Trường năm trên thẻ dự án vẫn ẩn. Khi thiếu bản dịch, vai trò và mô tả kỹ năng hiển thị nội dung ở ngôn ngữ còn lại.
 
