@@ -51,7 +51,6 @@ window.PortfolioBackup = Object.freeze({
         [102,7,"Những cô em 1","https://www.tiktok.com/@nhungcoem/video/7624510669374672135"],
         [69,7,"Những cô em 2","https://www.tiktok.com/@nhungcoem/video/7625993155514584338"],
         [70,7,"Những cô em 3","https://www.tiktok.com/@nhungcoem/video/7623411192966417682"],
-        [71,8,"Em cúc cskh 1","https://www.tiktok.com/@cskh.truonghoang/video/7628098678791687431"],
         [72,8,"Em cúc cskh 2","https://www.tiktok.com/@cskh.truonghoang/video/7653331490595540245"],
         [73,8,"Em cúc cskh 3","https://www.tiktok.com/@cskh.truonghoang/video/7655176096844909844"],
         [74,8,"Em cúc cskh 4","https://www.tiktok.com/@cskh.truonghoang/video/7652344302563085588"],
@@ -75,11 +74,9 @@ window.PortfolioBackup = Object.freeze({
         [92,13,"Honda 3","https://www.tiktok.com/@hondaotophamvandong/video/7657078409041808648"],
         [93,13,"Honda 4","https://www.tiktok.com/@hondaotophamvandong/video/7656640716533157138"],
         [94,13,"Honda 5","https://www.tiktok.com/@hondaotophamvandong/video/7656641468953677074"],
-        [95,14,"Menow 1","https://www.tiktok.com/@mia_storyy/video/7572503128306699537"],
         [96,14,"Menow 2","https://www.tiktok.com/@menow.mall/video/7644521494957083912"],
         [97,15,"Freelance 1","https://youtube.com/shorts/p8PLdYYSVJs"],
         [98,15,"Freelance 2","https://www.youtube.com/shorts/dS_h2QjO4dg"],
-        [99,15,"Freelance 3","https://www.tiktok.com/@mia_storyy/video/7572503128306699537"],
     ].map(([id, experience_id, title, url]) => ({
         id, experience_id, type: 'text_link', url, file_path: JSON.stringify({ title })
     }))

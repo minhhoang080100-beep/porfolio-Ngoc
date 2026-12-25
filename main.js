@@ -296,9 +296,9 @@ function experienceOrder(items) {
     return [svm, sjc, series, food, deli, ...rest];
 }
 
-// These are the two unavailable Shorts in the supplied list. A replacement URL
-// in either row is shown immediately. Neither record is deleted from the editor.
+// Filter by video ID so duplicate links stay hidden and replacements still work.
 const unavailableShorts = new Set(['p8PLdYYSVJs', 'dS_h2QjO4dg']);
+const unavailableTikToks = new Set(['7628098678791687431', '7572503128306699537']);
 const originalProjects = new Map((window.PortfolioBackup?.project_links || []).map(row => [row.id, row]));
 
 function projectName(row, url, title) {
@@ -308,7 +308,7 @@ function projectName(row, url, title) {
     }
     const account = url.pathname.split('/')[1];
     const order = title.match(/\d+$/)?.[0];
-    if (account === '@mia_storyy' || account === '@menow.mall' || account === '@linhchihihihi_') return account;
+    if (account === '@menow.mall' || account === '@linhchihihihi_') return account;
     const series = {
         '@nhungcoem': 'Những cô em', '@cskh.truonghoang': 'Em Cúc CSKH',
         '@cuondelingonmely': 'Cô Thạo U50', '@monngonnhacuondeli': 'Cô em Cuốn Deli',
@@ -329,6 +329,8 @@ function projectLinks(items) {
         if (row.id === 99 && menow && path === menow.url.split(/[?#]/)[0]) continue;
         if (['youtube.com', 'www.youtube.com'].includes(url.hostname) &&
             url.pathname.startsWith('/shorts/') && unavailableShorts.has(url.pathname.split('/')[2])) continue;
+        if ((url.hostname === 'tiktok.com' || url.hostname.endsWith('.tiktok.com')) &&
+            unavailableTikToks.has(url.pathname.match(/\/video\/(\d+)\/?$/)?.[1])) continue;
         let metadata;
         try { metadata = JSON.parse(row.file_path); } catch (_) { /* Legacy links have no metadata. */ }
         const title = typeof metadata?.title === 'string' ? projectName(row, url, metadata.title) : '';

@@ -110,10 +110,11 @@ test('saved contacts and working video links survive an outage, then live empty 
     const links = page.locator('#experience [data-source="supabase"] .bento-project-link');
     const channel = page.locator('#experience a[href="https://www.tiktok.com/@eyeplus.xiuhonmukbang"]');
     await expect(channel).toBeVisible();
-    await expect(links).toHaveCount(29);
+    await expect(links).toHaveCount(27);
     const urls = await links.evaluateAll(nodes => nodes.map(a => a.href));
     expect(new Set(urls).size).toBe(urls.length);
-    await expect(page.locator('[data-id="14"] .bento-project-link')).toHaveCount(2);
+    await expect(page.locator('#experience [data-id="8"] .bento-project-link')).toHaveCount(4);
+    await expect(page.locator('#experience [data-id="14"] .bento-project-link')).toHaveText('@menow.mall');
     await expect(page.locator('#experience [data-id="15"] a')).toHaveCount(0);
     await expect(page.locator('#experience #status-project_links button')).toBeVisible();
     failing.clear();
@@ -125,6 +126,30 @@ test('saved contacts and working video links survive an outage, then live empty 
     await page.locator('#status-settings button').click();
     await expect(page.locator('#contactInfo a')).toHaveCount(1);
     await expect(page.locator('#contactInfo [data-cv-link]')).toBeVisible();
+    expect(errors).toEqual([]);
+});
+
+test('unavailable TikToks stay hidden across groups and replacement clips on the same accounts appear', async ({ page }) => {
+    const items = [
+        [71, 8, 'https://www.tiktok.com/@cskh.truonghoang/video/7628098678791687431?share=1'],
+        [95, 14, 'https://www.tiktok.com/@mia_storyy/video/7572503128306699537'],
+        [99, 15, 'https://m.tiktok.com/@mia_storyy/video/7572503128306699537/#clip'],
+        [96, 14, 'https://www.tiktok.com/@menow.mall/video/7644521494957083912']
+    ].map(([id, experience_id, url]) => ({ id, experience_id, url, type: 'text_link' }));
+    const errors = await mockData(page, { tables: {
+        ...tables, album_items: items, experience_items: [
+            { id: 8, company: 'SJC' }, { id: 14, company: 'MENOW' }, { id: 15, company: 'Freelance' }
+        ]
+    } });
+    await page.goto('/');
+    const videos = page.locator('#experience [data-source="supabase"] .bento-project-link');
+    await expect(videos).toHaveCount(1);
+    await expect(videos).toHaveAttribute('href', items[3].url);
+    items[0].url = 'https://www.tiktok.com/@cskh.truonghoang/video/7653331490595540245';
+    items[1].url = 'https://www.tiktok.com/@mia_storyy/video/1234567890123456789';
+    await page.evaluate(() => window.fetchDynamicData(['project_links']));
+    await expect(videos).toHaveCount(3);
+    await expect(page.locator('#experience [data-id="15"] a')).toHaveCount(0);
     expect(errors).toEqual([]);
 });
 
