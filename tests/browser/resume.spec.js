@@ -2,7 +2,7 @@ const { test, expect } = require('@playwright/test');
 const { readFileSync } = require('node:fs');
 const path = require('node:path');
 const { mockData, login, tables } = require('./fixtures');
-const packagedCV = 'Nguyen-Ha-Ngoc-CV.pdf?v=20261225';
+const packagedCV = 'Nguyen-Ha-Ngoc-CV.pdf?v=20261227';
 
 // Public settings before the 2026 refresh. The IDs and timestamps are exact.
 // Only the introductions are abbreviated, preserving their original prefixes.
@@ -60,10 +60,10 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
         for (const lang of ['en', 'vi']) {
             if (lang === 'vi') await page.locator('#lang-switch').click();
             await expectHero(page, lang, savedProfile);
-            for (const name of ['EyesPlus Media', 'VFC', 'SJC Trường Hoàng', 'SVM Media']) {
+            for (const name of ['Eyeplus Media', 'VFC', 'SJC Trường Hoàng', 'SVM Media']) {
                 await expect(grid.getByRole('heading', { name, exact: true })).toBeVisible();
             }
-            const channel = grid.locator('.bento-card').filter({ hasText: 'EyesPlus Media' }).getByRole('link');
+            const channel = grid.locator('.bento-card').filter({ hasText: 'Eyeplus Media' }).getByRole('link');
             await expect(channel).toHaveAccessibleName(lang === 'en' ? 'TikTok channel · Ngọc Xíu Hon' : 'Kênh TikTok · Ngọc Xíu Hon');
             await expect(channel).toHaveAttribute('href', 'https://www.tiktok.com/@eyeplus.xiuhonmukbang');
             await expect(channel).toHaveAttribute('target', '_blank');

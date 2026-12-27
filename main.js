@@ -251,7 +251,8 @@ function renderSettings(items) {
     const packagedCV = mediaUrl(portfolio.profile.cv_url);
     const savedCV = mediaUrl(values.cv_url);
     const cvPath = packagedCV.split('?')[0];
-    const url = !savedCV || savedCV === cvPath || savedCV === cvPath + '?v=2026' ? packagedCV : savedCV;
+    const previousCVs = [cvPath, cvPath + '?v=2026', cvPath + '?v=20261225'];
+    const url = !savedCV || previousCVs.includes(savedCV) ? packagedCV : savedCV;
     document.querySelectorAll('[data-cv-link]').forEach(link => {
         // A locally opened index.html can still use its trusted static PDF link.
         if (!url) { link.onclick = null; return; }
@@ -274,7 +275,7 @@ const projectCaptions = new Map([
     ['SJC Truong Hoang', ['SJC Trường Hoàng', 'Viết kịch bản, quay dựng và dẫn kênh F&B', 'Scriptwriter, video producer and host for F&B brands', '2025 – 2026']],
     ['Cô thạo U50 bán cuốn', ['Cô Thạo U50 bán cuốn', 'Sáng tạo video', 'Video creator']],
     ['Cô em cuốn Deli', ['Cô em Cuốn Deli', 'VJ và sáng tạo nội dung', 'Video host & creator']],
-    ['SVM Media Company', ['SVM Media', 'Diễn viên', 'Actress', '2025 – Nay']],
+    ['SVM Media Company', ['SVM Media', 'Diễn viên', 'Actress', '2025']],
     ['Kim Lien Group - MG Hà Đông', ['Kim Liên Group · MG Hà Đông', 'VJ', 'Video host']],
     ['Kim Lien Group - Honda', ['Kim Liên Group · Honda', 'VJ', 'Video host']],
     ['MENOW', ['MENOW', 'VJ sản phẩm làm đẹp', 'Beauty product host']],

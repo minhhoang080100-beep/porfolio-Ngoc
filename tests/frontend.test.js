@@ -204,19 +204,20 @@ test('every CV link follows settings updates and falls back to the packaged file
     assert.equal(app.doc.activeElement, contact);
     app.data.settings = [];
     await app.w.fetchDynamicData(['settings']);
-    for (const link of links) assert.equal(link.href, 'https://portfolio.example/Nguyen-Ha-Ngoc-CV.pdf?v=20261225');
+    for (const link of links) assert.equal(link.href, 'https://portfolio.example/Nguyen-Ha-Ngoc-CV.pdf?v=20261227');
 });
 
 test('CV links replace the retired PDF with query parameters but preserve new uploads', async t => {
     const app = setup(t);
     await app.ready;
     const storage = app.w.Portfolio.config.supabaseUrl + '/storage/v1/object/public/media/';
-    const current = 'https://portfolio.example/Nguyen-Ha-Ngoc-CV.pdf?v=20261225';
+    const current = 'https://portfolio.example/Nguyen-Ha-Ngoc-CV.pdf?v=20261227';
     const next = storage + 'cv_next.pdf?download=resume.pdf#page=2';
     for (const [value, expected] of [
         [storage + 'cv_1784604346822.pdf?download=resume.pdf#page=1', current],
         ['/Nguyen-Ha-Ngoc-CV.pdf', current],
         ['/Nguyen-Ha-Ngoc-CV.pdf?v=2026', current],
+        ['/Nguyen-Ha-Ngoc-CV.pdf?v=20261225', current],
         [next, next]
     ]) {
         app.data.settings = [{ key: 'cv_url', value }];
@@ -356,7 +357,7 @@ test('the original grid combines CV roles and linked projects and respects a sav
     const { doc, ready, w } = setup(t, { data });
     await ready;
     const headings = () => Array.from(doc.querySelectorAll('#experienceGrid .bento-card h3'), h => h.textContent);
-    assert.deepEqual(headings().slice(0, 4), ['EyesPlus Media', 'VFC', 'SVM Media', 'SJC Trường Hoàng']);
+    assert.deepEqual(headings().slice(0, 4), ['Eyeplus Media', 'VFC', 'SVM Media', 'SJC Trường Hoàng']);
     for (const row of data.experience_items) {
         assert.equal(doc.querySelector('#experienceGrid [data-id="' + row.id + '"] a').href, 'https://example.com/' + row.id);
     }
@@ -365,11 +366,11 @@ test('the original grid combines CV roles and linked projects and respects a sav
     data.experience_items.push({ id: 21, company: 'VFC', role_en: 'New role' });
     data.album_items.push({ experience_id: 21, type: 'text_link', url: 'https://example.com/21' });
     await w.fetchDynamicData(['experience_items', 'project_links']);
-    assert.deepEqual(headings(), ['EyesPlus Media', 'SVM Media', 'Cô em Cuốn Deli', 'Cô Thạo U50 bán cuốn', 'SJC Trường Hoàng', 'Những cô em', 'VFC']);
+    assert.deepEqual(headings(), ['Eyeplus Media', 'SVM Media', 'Cô em Cuốn Deli', 'Cô Thạo U50 bán cuốn', 'SJC Trường Hoàng', 'Những cô em', 'VFC']);
     assert.equal(doc.querySelector('#experienceGrid [data-id="21"] a').href, 'https://example.com/21');
     data.experience_items = [];
     await w.fetchDynamicData(['experience_items']);
-    assert.deepEqual(headings(), ['EyesPlus Media', 'VFC']);
+    assert.deepEqual(headings(), ['Eyeplus Media', 'VFC']);
     assert.equal(doc.querySelector('#status-experience_items').hidden, true);
 });
 
