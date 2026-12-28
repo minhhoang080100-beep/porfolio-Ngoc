@@ -502,8 +502,8 @@ h1, h2, h3, h4 {
     font-size: 0.95rem;
 }
 
-.project-summary:has(.role + span) {
-    text-wrap: balance;
+.bento-card h3:has(+ .year + .bento-links-container) {
+    margin-bottom: 1rem;
 }
 
 .bento-card .year {

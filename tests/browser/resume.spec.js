@@ -118,6 +118,13 @@ for (const edited of [false, true]) {
         await expect(page.locator('#expRoleVi')).toHaveValue('Diễn viên phim truyền hình');
         await page.locator('#adminModalClose').click();
         await expect(page.locator('#experienceGrid [data-id] .admin-item-edit')).toHaveCount(3);
+        const svm = page.locator('#experienceGrid .bento-card').filter({ hasText: 'SVM Media' });
+        await expect(svm.locator('.role')).toHaveCount(0);
+        await svm.locator('.admin-item-edit').click();
+        await expect(page.locator('#expRoleVi')).toHaveValue('Diễn viên');
+        await expect(page.locator('#expRoleEn')).toHaveValue('Actress');
+        await expect(page.locator('#adminModalSave')).toBeEnabled();
+        await page.locator('#adminModalClose').click();
         await expectCvLinks(page, overrides.cv_url || new URL(packagedCV, baseURL).href);
         await expectHero(page, 'en', profile);
         await page.locator('#lang-switch').click();

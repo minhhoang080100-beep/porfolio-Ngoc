@@ -489,7 +489,10 @@
         if (element) {
             const year = element.querySelector('.year');
             $('expCompany').value = element.querySelector('h3')?.textContent || ''; $('expYear').value = year?.dataset.vi ?? year?.textContent ?? '';
-            $('expRoleVi').value = element.querySelector('.role')?.getAttribute('data-vi') || ''; $('expRoleEn').value = element.querySelector('.role')?.getAttribute('data-en') || '';
+            const role = element.querySelector('.role')?.dataset;
+            const omittedRole = !role && id ? projectDetails(originalExperience(id)) : null;
+            $('expRoleVi').value = role?.vi ?? omittedRole?.role_vi ?? '';
+            $('expRoleEn').value = role?.en ?? omittedRole?.role_en ?? '';
             if (cvKey) {
                 $('expYearEn').value = year?.dataset.en || '';
                 $('expHidden').checked = element.dataset.cvHidden === 'true';

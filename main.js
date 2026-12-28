@@ -424,22 +424,17 @@ function renderExperience(items) {
         card.dataset.source = 'supabase';
         card.dataset.id = String(item.id);
         const group = projects.get(String(item.id));
-        const role = bilingual(makeElement('span', 'role'), item.role_vi, item.role_en);
-        const summary = makeElement('p', 'project-summary');
-        summary.append(role);
-        const measured = new Set(group.map(project => project.videoId).filter(id => svmViews.has(id)));
-        // Keep the aggregate out of the editable role, and show it only with all four distinct clips.
-        if (item.company === 'SVM Media' && measured.size === svmViews.size) {
-            const millions = Math.floor([...svmViews.values()].reduce((sum, count) => sum + count, 0) / 1000000);
-            summary.append(bilingual(makeElement('span'),
-                ` · ${millions} triệu+ lượt xem trên ${measured.size} video tiêu biểu`,
-                ` · ${millions}M+ views across ${measured.size} featured videos`));
+        card.append(makeElement('h3', '', item.company));
+        // Omit the stock SVM caption while respecting future edits to the role.
+        const stockSvm = item.company === 'SVM Media' && item.role_vi === 'Diễn viên' && item.role_en === 'Actress';
+        if (!stockSvm) {
+            card.append(bilingual(makeElement('p', 'role project-summary'), item.role_vi, item.role_en));
         }
-        card.append(makeElement('h3', '', item.company), summary, makeElement('span', 'year', item.year));
+        card.append(makeElement('span', 'year', item.year));
         const links = makeElement('div', 'bento-links-container');
         group.forEach(project => links.append(projectLinkElement(project)));
         if (links.childElementCount) card.append(links);
-        if (measured.size) card.append(bilingual(makeElement('small', 'project-stats-date'),
+        if (group.some(project => svmViews.has(project.videoId))) card.append(bilingual(makeElement('small', 'project-stats-date'),
             'Lượt xem TikTok ngày 25/12/2026', 'TikTok views as of Dec 25, 2026'));
         fragment.append(card);
     });

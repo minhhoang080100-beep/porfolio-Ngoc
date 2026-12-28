@@ -117,12 +117,12 @@ test('saved contacts and working video links survive an outage, then live empty 
     await expect(page.locator('#experience [data-id="14"] .bento-project-link')).toHaveText('MENOW Setting Powder Under Flash');
     await expect(page.locator('#experience [data-id="15"] a')).toHaveCount(0);
     const svm = page.locator('#experience [data-id="11"]');
-    await expect(svm.locator('.project-summary')).toHaveText('Actress · 16M+ views across 4 featured videos');
+    await expect(svm.locator('.project-summary, .role')).toHaveCount(0);
     await expect(svm.locator('.project-stats-date')).toHaveText('TikTok views as of Dec 25, 2026');
     await expect(svm.locator('.project-views')).toHaveText(['246,800 views', '1.6M views', '9.2M views', '5.3M views']);
     const english = await links.allTextContents();
     await page.locator('#lang-switch').click();
-    await expect(svm.locator('.project-summary')).toHaveText('Diễn viên · 16 triệu+ lượt xem trên 4 video tiêu biểu');
+    await expect(svm.locator('.project-summary, .role')).toHaveCount(0);
     await expect(svm.locator('.project-views')).toHaveText(['246.800 lượt xem', '1,6 triệu lượt xem', '9,2 triệu lượt xem', '5,3 triệu lượt xem']);
     await expect(svm.locator('.project-stats-date')).toHaveText('Lượt xem TikTok ngày 25/12/2026');
     for (const [video, title] of [
@@ -146,7 +146,7 @@ test('saved contacts and working video links survive an outage, then live empty 
     failing.clear();
     await page.locator('#status-project_links button').click();
     await expect(links).toHaveCount(0);
-    await expect(svm.locator('.project-summary')).toHaveText('Actress');
+    await expect(svm.locator('.project-summary, .role')).toHaveCount(0);
     await expect(svm.locator('.project-stats-date')).toHaveCount(0);
     await page.locator('#status-experience_items button').click();
     await expect(page.locator('#experience .bento-card')).toHaveCount(3);
