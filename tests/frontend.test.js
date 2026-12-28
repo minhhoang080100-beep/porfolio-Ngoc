@@ -40,7 +40,6 @@ function setup(t, options = {}) {
         disconnect() { this.targets.clear(); }
     };
     if (options.storageDisabled) Object.defineProperty(w, 'localStorage', { get() { throw new Error('Storage disabled'); } });
-    if (options.adminMode) w.sessionStorage.setItem('adminMode', 'true');
     if (options.timeoutMs) {
         const nativeTimeout = w.setTimeout.bind(w);
         w.setTimeout = (callback, delay, ...args) => nativeTimeout(callback, delay === 12000 ? options.timeoutMs : delay, ...args);
@@ -52,6 +51,7 @@ function setup(t, options = {}) {
         return options.fetch ? options.fetch(table, request, calls) : Promise.resolve(response(data[table]));
     };
     w.eval(read('portfolio-core.js'));
+    if (options.adminSession) w.sessionStorage.setItem(w.Portfolio.config.adminSessionKey, 'test');
     const ready = new Promise(resolve => w.addEventListener('dynamicDataLoaded', resolve, { once: true }));
     w.eval(read('main.js'));
     return { w, doc: w.document, data, ready, errors, calls, observers,
@@ -345,6 +345,45 @@ test('missing translations use the other language without copying it into editab
     }
 });
 
+test('CV overrides change only their own cards, reject unsafe URLs and reset on a settings refresh', async t => {
+    const data = fixture();
+    const eye = {
+        company: 'Eyeplus', role_vi: 'Diễn viên', role_en: 'Actress', year: '2026 – Nay', year_en: '2026 – Present',
+        links: [
+            { title: 'Phim', title_en: '<svg onload=alert(1)>', url: 'https://example.com/film', preview_image: 'https://example.com/poster.jpg' },
+            { title: 'Bad', url: 'javascript:alert(1)' }
+        ]
+    };
+    const setting = { key: 'cv_eyeplus', value: JSON.stringify(eye) };
+    const vfc = { key: 'cv_vfc', value: JSON.stringify({ ...eye, company: 'VFC', links: [], hidden: true }) };
+    data.settings.push(setting, vfc);
+    const { doc, ready, w } = setup(t, { data });
+    await ready;
+    const card = () => doc.querySelector('[data-cv-key="cv_eyeplus"]');
+    assert.equal(card().querySelector('h3').textContent, 'Eyeplus');
+    assert.equal(card().querySelector('.role').textContent, 'Actress');
+    assert.equal(card().querySelector('.year').textContent, '2026 – Present');
+    assert.equal(card().querySelectorAll('a').length, 1);
+    assert.equal(card().querySelector('a').textContent, '<svg onload=alert(1)>');
+    assert.equal(card().querySelector('a').dataset.previewImage, 'https://example.com/poster.jpg');
+    assert.equal(card().querySelector('svg'), null);
+    assert.equal(doc.querySelector('[data-cv-key="cv_vfc"]').hidden, true);
+    doc.getElementById('lang-switch').click();
+    assert.equal(card().querySelector('.role').textContent, 'Diễn viên');
+    assert.equal(card().querySelector('a').textContent, 'Phim');
+    data.experience_items.push({ id: 2, company: '  EYEPLUS ', role_vi: 'Khác' });
+    await w.fetchDynamicData(['experience_items']);
+    assert.equal(card(), null);
+    assert.equal(doc.querySelector('#experienceGrid [data-id="2"] .role').textContent, 'Khác');
+    setting.value = '';
+    vfc.value = 'invalid JSON';
+    await w.fetchDynamicData(['settings']);
+    assert.equal(card().querySelector('h3').textContent, 'Eyeplus Media');
+    assert.match(card().querySelector('a').textContent.trim(), /^Kênh TikTok/);
+    assert.equal(card().querySelector('a').href, 'https://www.tiktok.com/@eyeplus.xiuhonmukbang');
+    assert.equal(doc.querySelector('[data-cv-key="cv_vfc"]').hidden, false);
+});
+
 test('the original grid combines CV roles and linked projects and respects a saved order', async t => {
     const data = fixture();
     const names = ['Những cô em', 'SJC Truong Hoang', 'Cô thạo U50 bán cuốn', 'Cô em cuốn Deli', 'SVM Media Company'];
@@ -372,6 +411,19 @@ test('the original grid combines CV roles and linked projects and respects a sav
     await w.fetchDynamicData(['experience_items']);
     assert.deepEqual(headings(), ['Eyeplus Media', 'VFC']);
     assert.equal(doc.querySelector('#status-experience_items').hidden, true);
+});
+
+test('a deliberately empty skill title uses the remaining language instead of restoring a stock label', async t => {
+    const data = fixture();
+    data.skill_items[0].title_en = 'Video production';
+    data.skill_items[0].title_vi = '';
+    const { doc, ready, w } = setup(t, { data });
+    await ready;
+    w.applyLanguage('vi');
+    assert.equal(doc.querySelector('#skillsGrid h3').textContent, 'Video production');
+    data.skill_items[0].title_vi = null;
+    await w.fetchDynamicData(['skill_items']);
+    assert.equal(doc.querySelector('#skillsGrid h3').textContent, 'Sản xuất video');
 });
 
 test('the CV updates default project captions and skills without replacing later edits or project links', async t => {
@@ -459,12 +511,12 @@ test('mobile navigation has a keyboard close path and restores the menu trigger'
 });
 
 test('a vendor failure offers a retry without leaving edit mode', async t => {
-    const app = setup(t, { adminMode: true });
+    const app = setup(t, { adminSession: true });
     await app.ready;
     const script = app.doc.querySelector('script[src="vendor/supabase.min.js"]');
     assert.ok(script);
     script.dispatchEvent(new app.w.Event('error'));
     await tick();
     assert.ok(app.doc.querySelector('#adminToolsStatus button'));
-    assert.equal(app.w.sessionStorage.getItem('adminMode'), 'true');
+    assert.equal(app.w.sessionStorage.getItem(app.w.Portfolio.config.adminSessionKey), 'test');
 });

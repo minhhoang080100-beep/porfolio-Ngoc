@@ -6,7 +6,7 @@ export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 export const output = path.join(root, 'dist');
 // Only list files approved for public access. Local originals and test media stay out of dist.
 export const siteFiles = [
-    'index.html', 'admin.html', 'style.css', 'portfolio-core.js', 'main.js', 'admin-mode.js',
+    'index.html', 'admin.html', 'style.css', 'portfolio-core.js', 'main.js', 'admin-auth.js', 'admin-mode.js',
     'favicon.svg', 'og-image.jpg', 'Nguyen-Ha-Ngoc-CV.pdf', 'source/Lọc source/1.jpg',
     'portfolio-backup.js', 'album-photos.js', 'hero-current.webp',
     ...[3, 4, 5].flatMap(id => ['album/video-' + id + '.webp', 'album/video-' + id + '.mp4']),

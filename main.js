@@ -69,6 +69,8 @@ const targets = {
 };
 const tables = Object.keys(targets);
 const cache = Object.create(null);
+// Admin compares these raw values with the database, never the translated DOM.
+function getPortfolioRows(table) { return cache[table]; }
 const requests = Object.create(null);
 const sectionStates = Object.create(null);
 let mediaDialog;
@@ -266,8 +268,41 @@ function renderSettings(items) {
     });
 }
 
-// The CV supplies two employers that don't yet have project rows.
-const cvCards = document.querySelectorAll('#experienceGrid [data-source="cv"]');
+// Keep pristine copies for resets, independent of language changes and admin controls.
+const cvCards = Array.from(document.querySelectorAll('#experienceGrid [data-cv-key]'), node => {
+    const template = node.cloneNode(true);
+    template.querySelectorAll('[data-en]:not([data-vi])').forEach(el => { el.dataset.vi = el.textContent; });
+    return template;
+});
+
+function cvCard(template, value) {
+    const card = template.cloneNode(true);
+    let data;
+    try { data = value && JSON.parse(value); } catch (_) { /* Use bundled content. */ }
+    if (!data || typeof data.company !== 'string' || !data.company.trim()
+        || typeof data.role_vi !== 'string' || !data.role_vi.trim() || !Array.isArray(data.links)) return card;
+    card.dataset.cvEdited = 'true';
+    card.querySelector('h3').textContent = data.company.trim();
+    bilingual(card.querySelector('.role'), data.role_vi, data.role_en);
+    bilingual(card.querySelector('.year'), data.year, data.year_en);
+    card.querySelector('.bento-links-container')?.remove();
+    const links = makeElement('div', 'bento-links-container');
+    for (const project of data.links) {
+        const url = portfolio.safeUrl(project?.url);
+        if (!url || typeof project.title !== 'string' || !project.title.trim()) continue;
+        const icon = /(^|\.)tiktok\.com$/.test(new URL(url).hostname) ? 'fab fa-tiktok' : 'fas fa-link';
+        const preview = mediaUrl(project.preview_image);
+        const link = projectLinkElement({ url, titles: { vi: project.title, en: project.title_en }, preview }, icon);
+        if (preview) link.dataset.previewImage = project.preview_image.trim();
+        links.append(link);
+    }
+    if (links.childElementCount) card.append(links);
+    if (data.hidden === true) {
+        card.dataset.cvHidden = 'true';
+        card.hidden = true;
+    }
+    return card;
+}
 
 // Only replace the original generic titles. Keep each group's ID for its links.
 const projectCaptions = new Map([
@@ -301,7 +336,6 @@ function experienceOrder(items) {
 // Filter by video ID so duplicate links stay hidden and replacements still work.
 const unavailableShorts = new Set(['p8PLdYYSVJs', 'dS_h2QjO4dg']);
 const unavailableTikToks = new Set(['7628098678791687431', '7572503128306699537']);
-const originalProjects = new Map((window.PortfolioBackup?.project_links || []).map(row => [row.id, row]));
 
 // TikTok play counts on 2026-12-25. A replacement URL must not inherit the old video's views.
 const svmViews = new Map([
@@ -339,23 +373,49 @@ function projectLinks(items) {
         if (unavailableTikToks.has(videoId)) continue;
         let metadata;
         try { metadata = JSON.parse(row.file_path); } catch (_) { /* Legacy links have no metadata. */ }
-        const title = typeof metadata?.title === 'string' ? metadata.title : '';
-        // Ignore tracking parameters but respect a new video or an edited title.
-        const original = originalProjects.get(row.id);
-        const titles = original?.url === path && original.titles?.source === title ? original.titles : null;
-        groups.get(String(row.experience_id)).push({ url: url.href, title, titles, videoId, preview: metadata?.preview_image });
+        const titles = portfolio.projectTitles(row, metadata);
+        groups.get(String(row.experience_id)).push({
+            url: url.href, titles: titles.vi || titles.en ? titles : null, videoId, preview: metadata?.preview_image
+        });
     }
     return groups;
+}
+
+function projectLinkElement(project, iconClass = 'fas fa-link') {
+    const link = makeElement('a', 'bento-project-link');
+    link.href = project.url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    const title = makeElement('span');
+    if (project.titles) bilingual(title, project.titles.vi, project.titles.en);
+    else if (project.title) title.textContent = project.title;
+    else {
+        title.dataset.i18n = 'project_link';
+        title.textContent = label('project_link');
+    }
+    const icon = makeElement('i', iconClass);
+    icon.setAttribute('aria-hidden', 'true');
+    link.append(icon, title);
+    if (svmViews.has(project.videoId)) link.append(viewLabel(svmViews.get(project.videoId)));
+    attachLinkPreview(link, project.preview);
+    return link;
 }
 
 function renderExperience(items) {
     const grid = document.getElementById('experienceGrid');
     if (!grid) return;
     const fragment = document.createDocumentFragment();
-    const companies = new Set(items.map(row => String(row.company).trim().toLowerCase()));
-    for (const card of cvCards) {
+    const companies = new Set(items.map(row => String(projectDetails(row).company).trim().toLowerCase()));
+    const settings = portfolio.profileSettings(cache.settings);
+    for (const template of cvCards) {
+        const card = cvCard(template, settings[template.dataset.cvKey]);
         const company = card.querySelector('h3').textContent.trim().toLowerCase();
-        if (!companies.has(company)) fragment.append(card);
+        if (companies.has(company)) {
+            if (!window.PortfolioAuth?.isOwner) continue;
+            card.dataset.cvDuplicate = 'true';
+            card.hidden = true;
+        }
+        fragment.append(card);
     }
     const projects = projectLinks(items);
     experienceOrder(items).forEach(row => {
@@ -377,25 +437,7 @@ function renderExperience(items) {
         }
         card.append(makeElement('h3', '', item.company), summary, makeElement('span', 'year', item.year));
         const links = makeElement('div', 'bento-links-container');
-        group.forEach(project => {
-            const link = makeElement('a', 'bento-project-link');
-            link.href = project.url;
-            link.target = '_blank';
-            link.rel = 'noopener noreferrer';
-            const title = makeElement('span');
-            if (project.titles) bilingual(title, project.titles.vi, project.titles.en);
-            else if (project.title) title.textContent = project.title;
-            else {
-                title.dataset.i18n = 'project_link';
-                title.textContent = label('project_link');
-            }
-            const icon = makeElement('i', 'fas fa-link');
-            icon.setAttribute('aria-hidden', 'true');
-            link.append(icon, title);
-            if (svmViews.has(project.videoId)) link.append(viewLabel(svmViews.get(project.videoId)));
-            attachLinkPreview(link, project.preview);
-            links.append(link);
-        });
+        group.forEach(project => links.append(projectLinkElement(project)));
         if (links.childElementCount) card.append(links);
         if (measured.size) card.append(bilingual(makeElement('small', 'project-stats-date'),
             'Lượt xem TikTok ngày 25/12/2026', 'TikTok views as of Dec 25, 2026'));
@@ -441,7 +483,7 @@ function skillDetails(row) {
     const copy = profileSkills.get(row.title_en);
     if (!copy) return row;
     return {
-        ...row, title_vi: row.title_vi || copy.title, title_en: copy.en,
+        ...row, title_vi: row.title_vi ?? copy.title, title_en: copy.en,
         desc_vi: row.desc_vi === copy.viBefore ? copy.vi : row.desc_vi,
         desc_en: row.desc_en === copy.enBefore ? copy.enDescription : row.desc_en
     };
@@ -814,6 +856,11 @@ function finishDialog(kind) {
 }
 
 function restoreDialogFromHistory(event) {
+    // A restored gallery or CV must not cover an active edit or intercept its close.
+    if (document.querySelector('.admin-modal-overlay[aria-hidden="false"]')) {
+        closingVisit = null;
+        return;
+    }
     if (closingVisit && dialogVisit) {
         // Another dialog opened while the previous history.back() was pending.
         closingVisit = null;
@@ -936,10 +983,19 @@ async function loadAdminTools() {
         document.head.append(script);
     });
     try {
-        await Promise.all([
-            window.supabase ? Promise.resolve() : loadScript('vendor/supabase.min.js'),
-            window.Sortable ? Promise.resolve() : loadScript('vendor/Sortable.min.js')
-        ]);
+        if (!window.supabase) await loadScript('vendor/supabase.min.js');
+        if (!window.PortfolioAuth) await loadScript('admin-auth.js');
+        if (!await window.PortfolioAuth.checkOwner()) {
+            status.remove();
+            return;
+        }
+        if (!window.Sortable) await loadScript('vendor/Sortable.min.js');
+        // The first public render may already have omitted a duplicate. Keep it
+        // editable for the owner without changing which card visitors see.
+        if (cache.experience_items && document.querySelectorAll('#experienceGrid [data-cv-key]').length < cvCards.length) {
+            renderExperience(cache.experience_items);
+            applyLanguage(currentLanguage());
+        }
         await loadScript('admin-mode.js');
         if (!document.body.classList.contains('admin-mode')) throw new Error('Editor unavailable');
         status.remove();
@@ -950,7 +1006,14 @@ async function loadAdminTools() {
         retry.type = 'button';
         retry.dataset.i18n = 'retry';
         retry.addEventListener('click', loadAdminTools, { once: true });
-        status.replaceChildren(message, retry);
+        const exit = makeElement('button', 'btn btn-outline', currentLanguage() === 'en' ? 'Sign out' : 'Thoát');
+        exit.type = 'button';
+        exit.addEventListener('click', async () => {
+            if (window.PortfolioAuth) await window.PortfolioAuth.signOut();
+            else sessionStorage.removeItem(portfolio.config.adminSessionKey);
+            window.location.reload();
+        }, { once: true });
+        status.replaceChildren(message, retry, exit);
     }
 }
 
@@ -959,8 +1022,8 @@ function applySection(table, data) {
     if (table === 'settings') renderSettings(data);
     if (table === 'skill_items') renderSkills(data);
     if (table === 'album_items') renderAlbum(data);
-    if ((table === 'experience_items' || table === 'project_links') && cache.experience_items) {
-        renderExperience(cache.experience_items);
+    if (table === 'settings' || table === 'experience_items' || (table === 'project_links' && cache.experience_items)) {
+        renderExperience(cache.experience_items || []);
     }
 }
 
@@ -1227,7 +1290,7 @@ function initializePortfolio() {
     renderSettings([]);
     followInitialSection(fetchDynamicData());
     try {
-        if (sessionStorage.getItem('adminMode') === 'true') loadAdminTools();
+        if (sessionStorage.getItem(portfolio.config.adminSessionKey)) loadAdminTools();
     } catch (_) { /* Public view also works with browser storage disabled. */ }
 }
 

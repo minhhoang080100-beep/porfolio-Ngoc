@@ -82,12 +82,15 @@ test('admin login and a failed save leave the editor usable', async ({ page }) =
     await expect(page.locator('.admin-bar')).toBeVisible();
     await page.locator('#skillsGrid .admin-item-edit').first().click();
     await expect(page.locator('.admin-modal-overlay')).toBeVisible();
+    await page.locator('#skillTitle').fill('Revised title');
     await page.locator('#adminModalSave').click();
-    await expect(page.locator('#adminModalSave')).toBeEnabled();
+    await expect(page.locator('#adminModalSave')).toBeDisabled();
     await expect(page.locator('.admin-modal-overlay')).toBeVisible();
     await expect(page.locator('.admin-toast')).toContainText('Simulated save failure');
     expect(writes).toHaveLength(1);
-    expect(writes[0]).toMatchObject({ method: 'PATCH', table: 'skill_items', body: { title_en: 'Video production' } });
+    expect(writes[0]).toMatchObject({ method: 'PATCH', table: 'skill_items', body: { title_en: 'Revised title' } });
+    await page.locator('#adminModalClose').click();
+    await expect(page.locator('#skillsGrid .admin-item-edit').first()).toBeEnabled();
     expect(errors).toEqual([]);
 });
 
@@ -102,8 +105,8 @@ test('album order can be changed with keyboard controls without opening a media 
     await page.keyboard.press('Enter');
     await expect(page.locator('.admin-toast')).toContainText('Đã lưu thứ tự');
     expect(await page.locator('#albumGrid > .masonry-item').evaluateAll(nodes => nodes.map(node => node.dataset.id))).toEqual(['2', '1']);
-    expect(writes).toHaveLength(2);
-    expect(writes.map(write => write.body.sort_order)).toEqual([0, 1]);
+    expect(writes).toHaveLength(1);
+    expect(writes[0].body.p_ids).toEqual([2, 1]);
     await expect(page.locator('#mediaModal')).toBeHidden();
     expect(errors).toEqual([]);
 });

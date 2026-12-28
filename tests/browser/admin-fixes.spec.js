@@ -85,7 +85,7 @@ for (const failRefresh of [false, true]) {
     });
 }
 
-test('an empty DELETE result keeps the project link removal pending until a confirmed retry', async ({ page, baseURL }) => {
+test('a rejected project transaction keeps link removal pending until confirmed retry', async ({ page, baseURL }) => {
     const data = structuredClone(tables);
     const experience = data.experience_items[0];
     const link = {
@@ -96,18 +96,15 @@ test('an empty DELETE result keeps the project link removal pending until a conf
     const deletions = [];
     const errors = await mockData(page, {
         tables: data,
-        handle: async (route, table, request, url) => {
-            if (table === 'experience_items' && request.method() === 'PATCH') {
-                await route.fulfill({ json: [{ id: experience.id }] });
-                return true;
-            }
-            if (table !== 'album_items' || request.method() !== 'DELETE') return false;
-            deletions.push(url.searchParams.get('id'));
+        handle: async (route, table, request) => {
+            if (table !== 'rpc/save_portfolio_experience') return false;
+            const { p_links, p_next_links } = request.postDataJSON();
+            deletions.push(p_links.filter(old => !p_next_links.some(next => next.id === old.id)).map(row => row.id));
             if (deletions.length === 1) {
-                await route.fulfill({ json: [] });
+                await route.fulfill({ status: 403, json: { code: '42501', message: 'Denied' } });
             } else {
                 data.album_items = [];
-                await route.fulfill({ json: [{ id: link.id }] });
+                await route.fulfill({ json: true });
             }
             return true;
         }
@@ -125,12 +122,12 @@ test('an empty DELETE result keeps the project link removal pending until a conf
     await expect(page.locator('.admin-modal-overlay')).toBeVisible();
     await expect(save).toBeEnabled();
     await expect(project).toHaveCount(1);
-    expect(deletions).toEqual(['eq.77']);
+    expect(deletions).toEqual([[77]]);
     await save.click();
     await expect(page.locator('.admin-modal-overlay')).toBeHidden();
     await expect(page.locator('.admin-toast.success')).toContainText('Đã lưu');
     await expect(project).toHaveCount(0);
-    expect(deletions).toEqual(['eq.77', 'eq.77']);
+    expect(deletions).toEqual([[77], [77]]);
     expect(errors).toEqual([]);
 });
 
@@ -143,7 +140,8 @@ test('opening a reordered album follows the saved sequence without a reload', as
     const cards = page.locator('#albumGrid > .masonry-item');
     await cards.first().getByRole('button', { name: 'Đưa xuống sau' }).press('Enter');
     await expect(page.locator('.admin-toast.success')).toContainText('Đã lưu thứ tự');
-    expect(writes).toHaveLength(3);
+    expect(writes).toHaveLength(1);
+    expect(writes[0].body.p_ids).toEqual([2, 1, 3]);
     await expect(cards.first()).toHaveAttribute('data-id', '2');
     const first = cards.first().locator('.album-open');
     await expect(first).toHaveAttribute('data-number', '1');

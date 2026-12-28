@@ -1,9 +1,10 @@
-// Inline editing uses the existing PIN/sessionStorage entry flow.
+// Reuse the verified session for all edits and uploads. Supabase enforces writes.
 (function () {
     'use strict';
     const P = window.Portfolio;
-    if (document.body.classList.contains('admin-mode')) return;
-    const sb = window.supabase.createClient(P.config.supabaseUrl, P.config.supabaseKey);
+    const auth = window.PortfolioAuth;
+    if (!auth?.isOwner || document.body.classList.contains('admin-mode')) return;
+    const sb = auth.client;
     const bucket = P.config.mediaBucket;
     const saveLabel = '<i class="fas fa-save" aria-hidden="true"></i> Lưu';
     // Essential icon-only actions stay visible even if the external font fails to load.
@@ -22,8 +23,8 @@
     // The first load may have failed before this optional editor script arrived.
     const staleTables = new Set(adminTables.filter(table =>
         document.getElementById('status-' + table)?.matches('.error, .loading')));
+    // Only retry cleanup of discarded drafts created by this editor session.
     const pendingCleanup = new Set();
-    try { for (const path of JSON.parse(P.getPreference('portfolioPendingCleanup', '[]'))) if (typeof path === 'string') pendingCleanup.add(path); } catch (_) { /* Invalid optional preferences are ignored. */ }
     let active = null;
     let working = false;
     let toastTimer;
@@ -51,42 +52,103 @@
     progress.innerHTML = '<div class="admin-progress-fill" id="adminProgressFill"></div><span class="admin-progress-text" id="adminProgressText"></span>';
     document.body.appendChild(progress);
     const $ = id => document.getElementById(id);
+    const saveWarning = document.createElement('p');
+    saveWarning.setAttribute('role', 'alert');
+    saveWarning.hidden = true;
+    $('adminModalSave').before(saveWarning);
     const dialog = P.createDialog(overlay, {
         display: 'flex', canClose: () => !active || !active.busy,
-        onClose: () => { const state = active; active = null; if (state) cleanupDraft(state); syncBusy(); }
+        onClose: () => {
+            const state = active;
+            active = null;
+            if (state?.expired) {
+                window.location.replace('/admin');
+                return;
+            }
+            if (state) cleanupDraft(state);
+            if (state?.uncertain) pageAction(refresh);
+            syncBusy();
+        }
+    });
+    window.addEventListener('portfolioSessionEnded', event => {
+        if (!active) return;
+        event.preventDefault();
+        active.expired = true;
+        active.uncertain = true;
+        saveWarning.textContent = 'Phiên đăng nhập đã kết thúc. Hãy sao chép phần cần giữ rồi đóng cửa sổ để đăng nhập lại.';
+        syncBusy();
     });
     $('adminModalClose').addEventListener('click', () => dialog.close());
     overlay.addEventListener('click', e => { if (e.target === overlay) dialog.close(); });
-    $('exitAdmin').addEventListener('click', () => {
+    $('exitAdmin').addEventListener('click', async () => {
         if (working || active?.busy) return;
         dialog.close();
-        try { sessionStorage.removeItem('adminMode'); }
+        working = true;
+        syncBusy();
+        try { await auth.signOut(); }
         finally { window.location.reload(); }
     });
     function showToast(message, type = 'success') {
         clearTimeout(toastTimer); toast.textContent = message; toast.className = 'admin-toast ' + type + ' show';
         toastTimer = setTimeout(() => { toast.className = 'admin-toast'; }, 5000);
     }
-    async function checked(query, requireRows = false, writing = false, creating = false) {
+    function conflict() {
+        const error = new Error('Nội dung đã thay đổi ở nơi khác. Hãy tải lại dữ liệu trước khi chỉnh sửa tiếp.');
+        error.definite = error.conflict = true;
+        return error;
+    }
+    async function checked(query, requireRows = false, writing = false) {
         try {
             const result = await query;
-            if (!result || result.error) {
+            if (!result || result.error || result.status >= 400) {
+                if (result?.error?.code === 'PT409') throw conflict();
                 const error = new Error(result?.error?.message || 'Không nhận được phản hồi từ máy chủ.');
                 const status = Number(result?.status || result?.error?.statusCode || 0);
-                error.definite = (status >= 400 && status < 500) || /^(?:[0-9A-Z]{5}|PGRST\d+)$/.test(result?.error?.code || '');
+                error.definite = (status >= 400 && status < 500 && ![408, 499].includes(status)) || /^(?:[0-9A-Z]{5}|PGRST\d+)$/.test(result?.error?.code || '');
                 throw error;
             }
-            if (requireRows && (!result.data || (Array.isArray(result.data) && !result.data.length))) throw new Error('Không nhận được bản ghi đã lưu.');
+            if (typeof requireRows === 'function') {
+                if (!requireRows(result.data)) throw new Error('Máy chủ chưa xác nhận đúng dữ liệu đã lưu.');
+            } else if (requireRows && (!result.data || (Array.isArray(result.data) && !result.data.length))) throw new Error('Không nhận được bản ghi đã lưu.');
             return result.data;
         } catch (error) {
             if (writing && !error.definite) {
                 error.uncertain = true;
-                error.message += creating ? ' Chưa xác định kết quả tạo mới. Hãy đóng cửa sổ và tải lại trang để kiểm tra trước khi tạo lại.' : ' Chưa xác định kết quả ghi. Có thể thử lưu lại để xác nhận.';
+                error.message += active
+                    ? ' Chưa xác định kết quả ghi. Hãy đóng cửa sổ và kiểm tra lại dữ liệu trước khi lưu tiếp.'
+                    : ' Chưa xác định kết quả ghi. Hãy kiểm tra dữ liệu trước khi thử lại.';
                 // A request may have committed before its response was lost. Retain its files.
-                if (active) { if (creating) active.uncertain = true; for (const path of active.uploads) active.protectedUploads.add(path); active.uploads.clear(); }
+                if (active) {
+                    active.uncertain = true;
+                    for (const path of active.uploads) sessionUploads.delete(path);
+                    active.uploads.clear();
+                }
             }
             throw error;
         }
+    }
+    function loadedRows(table) {
+        const rows = window.getPortfolioRows(table);
+        if (!Array.isArray(rows)) throw conflict();
+        return rows;
+    }
+    function getLoadedRow(table, id) {
+        const row = loadedRows(table).find(row => String(row.id) === String(id));
+        if (!row) throw conflict();
+        return row;
+    }
+    function originalExperience(id) {
+        if (!id) return null;
+        const row = getLoadedRow('experience_items', id);
+        return { id: row.id, company: row.company, year: row.year ?? null, role_vi: row.role_vi ?? null, role_en: row.role_en ?? null };
+    }
+    function linkSnapshot(rows) {
+        return rows.map(row => ({ id: row.id, url: row.url ?? null, file_path: row.file_path ?? null, sort_order: row.sort_order ?? null }));
+    }
+    // Each operation is one database transaction. No fallback to individual writes.
+    async function commitEdit(name, args, state) {
+        if (state && state !== active) throw conflict();
+        return checked(sb.rpc(name, args), data => data === true, true);
     }
     function updateStaleTables({ selected = adminTables, failed = [] } = {}) {
         for (const table of selected) {
@@ -108,7 +170,12 @@
         sortables.forEach((sortable, grid) => sortable.option('disabled', busy || Boolean(active) || isStale(grid)));
         $('adminModalSave').disabled = busy || Boolean(active?.loading || active?.uncertain);
         $('adminModalClose').disabled = Boolean(active?.busy);
-        overlay.querySelectorAll('input, textarea, select, .admin-modal-body button').forEach(el => { el.disabled = Boolean(active?.busy || active?.loading) || el.dataset.boundary === 'true'; });
+        saveWarning.hidden = !active?.uncertain;
+        overlay.querySelectorAll('input, textarea, select, .admin-modal-body button').forEach(el => {
+            const canCopy = active?.uncertain && el.matches('textarea, input:not([type="file"],[type="checkbox"])');
+            if (canCopy) el.readOnly = true;
+            el.disabled = Boolean(active?.busy || active?.loading || (active?.uncertain && !canCopy)) || el.dataset.boundary === 'true';
+        });
         if (!busy) $('adminModalSave').innerHTML = saveLabel;
         cleanupButton.hidden = pendingCleanup.size === 0; cleanupButton.textContent = 'Dọn file chờ (' + pendingCleanup.size + ')';
     }
@@ -134,7 +201,7 @@
     function beginEditor(title, html, trigger) {
         if (working || active?.busy) return null;
         dialog.close();
-        const state = { busy: false, loading: false, uploads: new Set(), protectedUploads: new Set() }; active = state;
+        const state = { busy: false, loading: false, uploads: new Set(), settings: window.getPortfolioRows('settings') }; active = state;
         $('adminModalTitle').textContent = title; $('adminModalBody').innerHTML = html; $('adminModalSave').onclick = null;
         syncBusy(); dialog.open(trigger); return state;
     }
@@ -143,17 +210,29 @@
             if (active !== state || state.busy || state.loading || state.uncertain || working) return;
             state.busy = true; syncBusy(); $('adminModalSave').textContent = 'Đang lưu...';
             try {
-                await operation();
+                if (await operation() === false) {
+                    state.busy = false;
+                    dialog.close();
+                    showToast('Không có thay đổi cần lưu.');
+                    return;
+                }
                 // Closing the dialog clears active. Keep old cards locked until the read finishes.
                 working = true; state.busy = false; dialog.close();
                 if (await refresh()) showToast('Đã lưu thành công!');
             }
-            catch (error) { showToast('Lỗi: ' + error.message, 'error'); }
+            catch (error) {
+                if (error.conflict) state.uncertain = true;
+                if (state.uncertain && !state.expired) {
+                    saveWarning.textContent = (error.conflict ? 'Nội dung đã được sửa ở nơi khác.' : 'Chưa xác nhận được kết quả lưu.')
+                        + ' Hãy sao chép phần cần giữ rồi đóng cửa sổ để tải lại dữ liệu.';
+                }
+                showToast('Lỗi: ' + error.message, 'error');
+            }
             finally { working = false; state.busy = false; syncBusy(); }
         };
     }
-    function field(id, label, type = 'text') {
-        const control = type === 'textarea' ? '<textarea id="' + id + '" rows="4"></textarea>' : '<input id="' + id + '" class="admin-input" type="' + type + '">';
+    function field(id, label, type = 'text', rows = 4) {
+        const control = type === 'textarea' ? '<textarea id="' + id + '" rows="' + rows + '"></textarea>' : '<input id="' + id + '" class="admin-input" type="' + type + '">';
         return '<div class="admin-form-group"><label for="' + id + '">' + label + '</label>' + control + '</div>';
     }
     function validUrl(value, label, allowEmpty = false) {
@@ -166,39 +245,105 @@
     }
     function validateFile(file, kind) {
         if (!file) throw new Error('Vui lòng chọn file.');
+        if (!file.size) throw new Error('Tệp trống. Vui lòng chọn tệp khác.');
         const image = /^image\/(jpeg|png|webp|gif|avif)$/i.test(file.type), video = /^video\/(mp4|webm|quicktime|ogg)$/i.test(file.type), pdf = file.type === 'application/pdf';
         if ((kind === 'image' && !image) || (kind === 'pdf' && !pdf) || (kind === 'media' && !image && !video)) throw new Error(kind === 'pdf' ? 'Vui lòng chọn file PDF.' : 'Hỗ trợ ảnh JPG, PNG, WebP, GIF, AVIF và video MP4, WebM, MOV, OGV.');
         const maxMB = video ? 250 : 20;
         if (file.size > maxMB * 1024 * 1024) throw new Error('File vượt quá dung lượng ' + maxMB + ' MB.');
     }
+    function readFilePart(blob) {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String.fromCharCode(...new Uint8Array(reader.result)));
+            reader.onerror = reader.onabort = () => reject(new Error('Không đọc được file PDF.'));
+            reader.readAsArrayBuffer(blob);
+        });
+    }
+    async function validatePdf(file) {
+        // Check the signature and end marker without loading the full CV into memory.
+        const [header, tail] = await Promise.all([readFilePart(file.slice(0, 10)), readFilePart(file.slice(-1024))]);
+        if (!/^%PDF-(?:1\.[0-7]|2\.0)[\r\n]/.test(header) || !/%%EOF[\0\t\n\f\r ]*$/.test(tail)) {
+            throw new Error('File PDF không hợp lệ hoặc chưa đầy đủ. Vui lòng chọn lại CV.');
+        }
+    }
+    // Only freshly uploaded paths can be submitted for draft cleanup. Paths from
+    // saved records or a previous session must never authorize a Storage delete.
+    const sessionUploads = new Set();
     async function upload(file, prefix, kind, state) {
         validateFile(file, kind);
+        if (kind === 'pdf') await validatePdf(file);
         const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
         const unique = window.crypto?.randomUUID?.() || Date.now() + '_' + Math.random().toString(36).slice(2);
         const path = prefix + '_' + unique + '_' + safeName;
-        await checked(sb.storage.from(bucket).upload(path, file, { cacheControl: '3600' }));
+        const storage = sb.storage.from(bucket);
+        const saved = await checked(storage.upload(path, file, { cacheControl: '3600', upsert: false }));
+        if (saved?.path !== path || (saved.fullPath != null && saved.fullPath !== bucket + '/' + path)) {
+            throw new Error('Không xác nhận được đường dẫn tệp vừa tải. Nội dung chưa được cập nhật.');
+        }
+        sessionUploads.add(path);
+        let url;
+        try {
+            const result = storage.getPublicUrl(path);
+            url = P.safeUrl(result.data?.publicUrl);
+            if (result.error || url !== P.config.supabaseUrl + '/storage/v1/object/public/' + bucket + '/' + path) {
+                throw new Error('Không lấy được địa chỉ file vừa tải.');
+            }
+        } catch (error) {
+            await removeFiles([path]);
+            throw error;
+        }
         if (state) state.uploads.add(path);
-        const result = sb.storage.from(bucket).getPublicUrl(path), url = P.safeUrl(result.data?.publicUrl);
-        if (result.error || !url) { await removeFiles([path]); if (state) state.uploads.delete(path); throw result.error || new Error('Không lấy được địa chỉ file vừa tải.'); }
         return { path, url };
     }
     async function removeFiles(paths) {
-        const unique = [...new Set(paths.filter(Boolean))]; if (!unique.length) return true;
-        let success = false;
-        try { await checked(sb.storage.from(bucket).remove(unique)); for (const path of unique) pendingCleanup.delete(path); success = true; }
-        catch (error) { for (const path of unique) pendingCleanup.add(path); showToast('Chưa dọn được file: ' + error.message + '. Dùng nút Dọn file chờ để thử lại.', 'error'); }
-        P.setPreference('portfolioPendingCleanup', JSON.stringify([...pendingCleanup])); syncBusy(); return success;
+        const unique = [...new Set(paths.filter(path => sessionUploads.has(path)))];
+        if (!unique.length) return true;
+        try {
+            await checked(sb.storage.from(bucket).remove(unique), Array.isArray);
+            for (const path of unique) { pendingCleanup.delete(path); sessionUploads.delete(path); }
+            return true;
+        } catch (error) {
+            for (const path of unique) pendingCleanup.add(path);
+            showToast('Chưa dọn được file: ' + error.message + '. Dùng nút Dọn file chờ để thử lại trong tab này.', 'error');
+            return false;
+        } finally { syncBusy(); }
     }
     function cleanupDraft(state) { const paths = [...state.uploads]; state.uploads.clear(); return removeFiles(paths); }
     async function pageAction(operation) {
         if (working || active) return; working = true; syncBusy();
-        try { await operation(); } catch (error) { showToast('Lỗi: ' + error.message, 'error'); }
+        try { await operation(); } catch (error) {
+            if (error.uncertain || error.conflict) await refresh();
+            showToast('Lỗi: ' + error.message, 'error');
+        }
         finally { working = false; syncBusy(); }
     }
-    async function updateSettings(values) {
-        const updated_at = new Date().toISOString();
-        const rows = values.map(row => ({ ...row, updated_at }));
-        return checked(sb.from('settings').upsert(rows, { onConflict: 'key' }).select('key'), true, true);
+    function validateSettings(rows) {
+        if (!Array.isArray(rows) || rows.some(row => typeof row?.key !== 'string' ||
+            (row.value !== null && typeof row.value !== 'string')) || new Set(rows.map(row => row.key)).size !== rows.length) {
+            throw new Error('Dữ liệu cấu hình không hợp lệ. Vui lòng tải lại trang.');
+        }
+        return rows;
+    }
+    async function updateSettings(values, state) {
+        const source = validateSettings(state ? state.settings : loadedRows('settings'));
+        const changes = values.map(({ key, value }) => ({
+            key, value, previous: source.find(row => row.key === key)?.value ?? null
+        })).filter(row => row.value !== row.previous);
+        if (!changes.length) return false;
+        return commitEdit('save_portfolio_settings', { p_changes: changes }, state);
+    }
+    function populateSettings(state, rows, fields) {
+        state.settings = validateSettings(rows);
+        const values = P.profileSettings(rows);
+        state.fields = Object.entries(fields).map(([key, [id, fallback]]) => {
+            const input = $(id);
+            input.value = values[key] ?? fallback ?? '';
+            return { key, input, displayed: input.value.trim() };
+        });
+    }
+    function modifiedFields(state) {
+        return state.fields.filter(({ input, displayed }) => input.value.trim() !== displayed)
+            .map(({ key, input }) => ({ key, value: input.value.trim() }));
     }
     function openIntroEditor(trigger) {
         const state = beginEditor('Giới thiệu & Chức danh', field('editSubtitle', 'Chức danh') + field('editIntroVi', 'Giới thiệu (Tiếng Việt)', 'textarea') + field('editIntroEn', 'Giới thiệu (English)', 'textarea') + '<p id="introLoadStatus" class="admin-status" role="status">Đang tải nội dung...</p>', trigger);
@@ -209,15 +354,20 @@
             try {
                 const rows = await checked(sb.from('settings').select('key,value'));
                 if (active !== state) return;
-                const values = P.profileSettings(rows);
-                $('editSubtitle').value = values.hero_subtitle ?? translations.vi.hero_subtitle ?? '';
-                $('editIntroVi').value = values.intro_vi ?? translations.vi.hero_intro ?? '';
-                $('editIntroEn').value = values.intro_en ?? translations.en.hero_intro ?? '';
+                populateSettings(state, rows, {
+                    hero_subtitle: ['editSubtitle', P.profile.hero_subtitle],
+                    intro_vi: ['editIntroVi', P.profile.intro_vi],
+                    intro_en: ['editIntroEn', P.profile.intro_en]
+                });
                 state.loading = false; $('introLoadStatus').textContent = '';
             } catch (error) { if (active === state) $('introLoadStatus').textContent = 'Không tải được nội dung: ' + error.message + '. Hãy đóng và mở lại cửa sổ.'; }
             finally { if (active === state) syncBusy(); }
         })();
-        saveHandler(state, () => updateSettings([{ key: 'hero_subtitle', value: $('editSubtitle').value.trim() }, { key: 'intro_vi', value: $('editIntroVi').value.trim() }, { key: 'intro_en', value: $('editIntroEn').value.trim() }]));
+        saveHandler(state, () => {
+            const fields = modifiedFields(state);
+            if (fields.some(field => !field.value)) throw new Error('Vui lòng giữ lại chức danh và nội dung giới thiệu. Ô trống sẽ làm trang hiện lại bản mặc định.');
+            return updateSettings(fields, state);
+        });
     }
     function openContactEditor(trigger) {
         const state = beginEditor('Thông tin liên hệ & CV', field('editPhone', 'Số điện thoại', 'tel') + field('editEmail', 'Email', 'email') + field('editFb', 'Link Facebook', 'url') + '<div class="admin-form-group"><label for="editCv">File CV (PDF, tối đa 20 MB)</label><div class="admin-form-row"><input type="text" id="editCv" class="admin-input" readonly><button id="btnUploadCv" type="button" class="admin-save-btn">Tải PDF</button><input type="file" id="cvFileInput" accept="application/pdf" hidden></div><p class="admin-status" id="contactLoadStatus" role="status">Đang tải thông tin...</p></div>', trigger);
@@ -227,8 +377,9 @@
             try {
                 const rows = await checked(sb.from('settings').select('key,value'));
                 if (active !== state) return;
-                const values = P.profileSettings(rows);
-                $('editPhone').value = values.contact_phone || ''; $('editEmail').value = values.contact_email || ''; $('editFb').value = values.contact_fb || ''; $('editCv').value = values.cv_url || '';
+                populateSettings(state, rows, {
+                    contact_phone: ['editPhone'], contact_email: ['editEmail'], contact_fb: ['editFb'], cv_url: ['editCv', P.profile.cv_url]
+                });
                 $('contactLoadStatus').textContent = ''; state.loading = false;
             } catch (error) { if (active === state) $('contactLoadStatus').textContent = 'Không tải được dữ liệu: ' + error.message + '. Hãy đóng và mở lại cửa sổ.'; }
             finally { if (active === state) syncBusy(); }
@@ -239,59 +390,175 @@
             const file = this.files[0]; state.busy = true; syncBusy();
             try {
                 const uploaded = await upload(file, 'cv', 'pdf', state);
-                if (state.cvPath && !state.protectedUploads.has(state.cvPath)) { if (await removeFiles([state.cvPath])) state.uploads.delete(state.cvPath); }
+                if (state.uploads.has(state.cvPath) && await removeFiles([state.cvPath])) state.uploads.delete(state.cvPath);
                 state.cvPath = uploaded.path; $('editCv').value = uploaded.url; showToast('Đã tải CV. Bấm Lưu để cập nhật.');
             } catch (error) { showToast('Lỗi tải CV: ' + error.message, 'error'); }
             finally { this.value = ''; state.busy = false; syncBusy(); }
         };
         saveHandler(state, async () => {
-            const email = $('editEmail').value.trim();
-            if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Email không hợp lệ.');
-            const facebook = validUrl($('editFb').value, 'Link Facebook', true);
-            const cv = storedMediaUrl($('editCv').value);
-            if (!cv && $('editCv').value.trim()) throw new Error('Địa chỉ CV không hợp lệ. Hãy tải lại tệp PDF.');
-            await updateSettings([{ key: 'contact_phone', value: $('editPhone').value.trim() }, { key: 'contact_email', value: email }, { key: 'contact_fb', value: facebook }, { key: 'cv_url', value: cv }]);
-            if (state.cvPath) state.uploads.delete(state.cvPath);
+            const fields = modifiedFields(state);
+            for (const field of fields) {
+                const { key, value } = field;
+                if (key === 'contact_email' && value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) throw new Error('Email không hợp lệ.');
+                if (key === 'contact_phone' && value && !/^\+?\d{7,15}$/.test(value.replace(/[\s().-]/g, ''))) throw new Error('Số điện thoại không hợp lệ.');
+                if (key === 'contact_fb') field.value = validUrl(value, 'Link Facebook', true);
+                if (key === 'cv_url' && (!state.cvPath || !P.safeUrl(value))) throw new Error('Hãy tải lại tệp PDF.');
+            }
+            if (!await updateSettings(fields, state)) return false;
+            if (state.cvPath) {
+                state.uploads.delete(state.cvPath);
+                sessionUploads.delete(state.cvPath);
+            }
         });
     }
+    const skillKeys = ['title_en', 'title_vi', 'icon_class', 'desc_vi', 'desc_en'];
+    function matchSkill(query, original) {
+        query = query.eq('id', original.id);
+        for (const key of skillKeys) {
+            query = original[key] == null ? query.is(key, null) : query.eq(key, original[key]);
+        }
+        return query.select('id');
+    }
+    function confirmedSkill(id) {
+        return rows => {
+            if (Array.isArray(rows) && rows.length === 0) throw conflict();
+            return matchesIds(rows, [id]);
+        };
+    }
     function openSkillEditor(id, element, trigger) {
-        const state = beginEditor(id ? 'Sửa Kỹ Năng' : 'Thêm Kỹ Năng', field('skillTitle', 'Tên kỹ năng') + field('skillIcon', 'Biểu tượng (ví dụ: fas fa-camera)') + field('skillDescVi', 'Mô tả (Tiếng Việt)', 'textarea') + field('skillDescEn', 'Mô tả (English)', 'textarea'), trigger);
-        if (!state) return; state.id = id;
+        const state = beginEditor(id ? 'Sửa Kỹ Năng' : 'Thêm Kỹ Năng',
+            field('skillTitleVi', 'Tên kỹ năng (tiếng Việt)') + field('skillTitle', 'Tên kỹ năng (tiếng Anh)') +
+            field('skillIcon', 'Biểu tượng (ví dụ fas fa-camera)') + field('skillDescVi', 'Mô tả (tiếng Việt)', 'textarea') +
+            field('skillDescEn', 'Mô tả (tiếng Anh)', 'textarea'), trigger);
+        if (!state) return;
+        const original = id ? getLoadedRow('skill_items', id) : null;
         if (element) {
             const title = element.querySelector('h3');
             $('skillTitle').value = title?.dataset.en ?? title?.textContent ?? '';
+            $('skillTitleVi').value = title?.dataset.vi ?? '';
             $('skillIcon').value = element.querySelector('.skill-icon')?.className.replace(/\bskill-icon\b/g, '').trim() || 'fas fa-star';
-            $('skillDescVi').value = element.querySelector('p')?.getAttribute('data-vi') || ''; $('skillDescEn').value = element.querySelector('p')?.getAttribute('data-en') || '';
+            $('skillDescVi').value = element.querySelector('p')?.dataset.vi || '';
+            $('skillDescEn').value = element.querySelector('p')?.dataset.en || '';
         }
+        function values() {
+            return {
+                title_en: $('skillTitle').value.trim(), title_vi: $('skillTitleVi').value.trim(),
+                icon_class: $('skillIcon').value.trim() || 'fas fa-star',
+                desc_vi: $('skillDescVi').value.trim(), desc_en: $('skillDescEn').value.trim()
+            };
+        }
+        const displayed = values();
         saveHandler(state, async () => {
-            const data = { title_en: $('skillTitle').value.trim(), icon_class: $('skillIcon').value.trim() || 'fas fa-star', desc_vi: $('skillDescVi').value.trim(), desc_en: $('skillDescEn').value.trim() };
-            if (!data.title_en) throw new Error('Vui lòng nhập tên kỹ năng.');
+            const data = values();
+            if (!data.title_en && !data.title_vi) throw new Error('Vui lòng nhập tên kỹ năng.');
             if (!/^(?:fa[a-z-]*)(?:\s+fa[a-z0-9-]*)*$/i.test(data.icon_class)) throw new Error('Biểu tượng phải gồm các class Font Awesome, ví dụ fas fa-camera.');
-            if (state.id) await checked(sb.from('skill_items').update(data).eq('id', state.id).select('id'), true, true);
-            else { data.sort_order = await nextOrder('skill_items'); const row = await checked(sb.from('skill_items').insert(data).select('id').single(), true, true, true); state.id = row.id; }
+            if (!data.title_en) data.title_en = data.title_vi;
+            if (original) {
+                // Renaming a built-in English title would also remove the displayed translations.
+                const renamed = data.title_en !== displayed.title_en;
+                const changes = Object.fromEntries(skillKeys.filter(key => data[key] !== displayed[key] ||
+                    (renamed && data[key] !== (original[key] ?? ''))).map(key => [key, data[key]]));
+                if (!Object.keys(changes).length) return false;
+                await checked(matchSkill(sb.from('skill_items').update(changes), original), confirmedSkill(id), true);
+            } else {
+                data.sort_order = await nextOrder('skill_items');
+                await checked(sb.from('skill_items').insert(data).select('id').single(), row => row?.id != null, true);
+            }
         });
     }
     async function nextOrder(table) {
-        const rows = await checked(sb.from(table).select('sort_order').order('sort_order', { ascending: false }).limit(1));
+        const rows = await checked(sb.from(table).select('sort_order').order('sort_order', { ascending: false, nullsFirst: false }).limit(1));
+        if (!Array.isArray(rows)) throw new Error('Chưa đọc được thứ tự hiện tại.');
         return rows?.length ? (Number(rows[0].sort_order) || 0) + 1 : 0;
     }
     function openExpEditor(id, element, trigger) {
-        const state = beginEditor(id ? 'Sửa Kinh Nghiệm' : 'Thêm Kinh Nghiệm', field('expCompany', 'Tên thương hiệu') + field('expYear', 'Năm') + field('expRoleVi', 'Vai trò (Tiếng Việt)') + field('expRoleEn', 'Vai trò (English)') + '<div class="admin-form-group"><label>Các link dự án</label><div class="admin-link-editor"><input type="text" id="expLinkTitle" class="admin-input" placeholder="Tên dự án" aria-label="Tên dự án"><input type="url" id="expLinkUrl" class="admin-input" placeholder="https://..." aria-label="Link dự án"><button type="button" class="admin-save-btn" id="btnChooseExpPreview">Ảnh xem trước</button><input type="file" id="expLinkPreviewFile" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" hidden><button type="button" class="admin-save-btn" id="btnAddExpLink">Thêm link</button></div><p id="expLinkPreviewStatus" class="admin-status" role="status"></p><div id="expLinksList"></div></div>', trigger);
+        const cvKey = element?.dataset.cvKey;
+        const state = beginEditor(element ? 'Sửa kinh nghiệm' : 'Thêm kinh nghiệm',
+            field('expCompany', 'Tên công ty hoặc thương hiệu') + field('expYear', 'Thời gian') + (cvKey ? field('expYearEn', 'Thời gian (tiếng Anh)') : '') +
+            field('expRoleVi', 'Vai trò (tiếng Việt)', 'textarea', 2) + field('expRoleEn', 'Vai trò (tiếng Anh)', 'textarea', 2) +
+            (cvKey ? '<div class="admin-form-group"><label class="admin-visibility"><input type="checkbox" id="expHidden"> Ẩn mục này trên portfolio</label></div>' : '') +
+            '<div class="admin-form-group"><label>Các link dự án</label><div class="admin-link-editor"><input type="text" id="expLinkTitle" class="admin-input" placeholder="Tên dự án (tiếng Việt)" aria-label="Tên dự án (tiếng Việt)">' +
+            '<input type="text" id="expLinkTitleEn" class="admin-input" placeholder="Tên dự án (tiếng Anh)" aria-label="Tên dự án (tiếng Anh)">' +
+            '<input type="url" id="expLinkUrl" class="admin-input" placeholder="https://..." aria-label="Link dự án"><button type="button" class="admin-save-btn" id="btnChooseExpPreview">Ảnh xem trước</button><input type="file" id="expLinkPreviewFile" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" hidden><button type="button" class="admin-save-btn" id="btnAddExpLink">Thêm link</button></div><p id="expLinkPreviewStatus" class="admin-status" role="status"></p><div id="expLinksList"></div></div>' +
+            (element?.dataset.cvEdited ? '<button type="button" id="expReset" class="admin-save-btn">Khôi phục nội dung ban đầu</button>' : ''), trigger);
         if (!state) return;
-        Object.assign(state, { id, links: [], deleted: new Map(), editKey: null, file: null, previewUrl: '', previewPath: '' });
+        let original = null;
+        let cvSource;
+        let previousLinks = [];
+        Object.assign(state, { links: [], editKey: null, file: null, previewUrl: '', previewPath: '' });
         if (element) {
-            $('expCompany').value = element.querySelector('h3')?.textContent || ''; $('expYear').value = element.querySelector('.year')?.textContent || '';
+            const year = element.querySelector('.year');
+            $('expCompany').value = element.querySelector('h3')?.textContent || ''; $('expYear').value = year?.dataset.vi ?? year?.textContent ?? '';
             $('expRoleVi').value = element.querySelector('.role')?.getAttribute('data-vi') || ''; $('expRoleEn').value = element.querySelector('.role')?.getAttribute('data-en') || '';
+            if (cvKey) {
+                $('expYearEn').value = year?.dataset.en || '';
+                $('expHidden').checked = element.dataset.cvHidden === 'true';
+                const saved = state.settings?.find(row => row?.key === cvKey)?.value;
+                if (saved) {
+                    // Keep all stored links and extra metadata, including items omitted from public rendering.
+                    try { cvSource = JSON.parse(saved); } catch (_) { /* Handled below. */ }
+                    if (typeof cvSource?.company !== 'string' || !cvSource.company.trim()
+                        || typeof cvSource.role_vi !== 'string' || !cvSource.role_vi.trim()
+                        || !Array.isArray(cvSource.links) || cvSource.links.some(link =>
+                            typeof link?.title !== 'string' || !link.title.trim() || typeof link.url !== 'string')) {
+                        $('expLinkPreviewStatus').textContent = 'Dữ liệu kinh nghiệm đã lưu không hợp lệ. Hãy kiểm tra lại trước khi sửa.';
+                        state.loading = true; syncBusy(); return;
+                    }
+                    state.links = cvSource.links.map((link, index) => ({
+                        key: 'cv_' + index, source: link, title: link.title, title_en: link.title_en ?? '',
+                        url: link.url, preview_image: storedMediaUrl(link.preview_image)
+                    }));
+                } else {
+                    state.links = Array.from(element.querySelectorAll('.bento-project-link'), (link, index) => {
+                        const title = link.querySelector('span');
+                        return { key: 'cv_' + index, title: title.dataset.vi ?? title.textContent, title_en: title.dataset.en || '',
+                            url: link.href, preview_image: storedMediaUrl(link.dataset.previewImage) };
+                    });
+                }
+                renderLinks();
+                if ($('expReset')) $('expReset').onclick = () => {
+                    if (!window.confirm('Khôi phục mục này về nội dung ban đầu? Các chỉnh sửa và link đã thêm cho mục này sẽ bị xóa.')) return;
+                    state.reset = true;
+                    $('adminModalSave').click();
+                };
+            }
+        }
+        function formValues() {
+            const data = { company: $('expCompany').value.trim(), year: $('expYear').value.trim(),
+                role_vi: $('expRoleVi').value.trim(), role_en: $('expRoleEn').value.trim() };
+            if (cvKey) {
+                data.year_en = $('expYearEn').value.trim();
+                data.hidden = $('expHidden').checked;
+                data.links = state.links.map(({ source, title, title_en, url, preview_image }) => ({ ...source, title, title_en, url, preview_image }));
+            }
+            return data;
+        }
+        const initial = formValues();
+        function checkCompany(value) {
+            const normalize = name => name.trim().normalize('NFC').replace(/\s+/g, ' ').toLowerCase();
+            if (normalize(value) === normalize(initial.company)) return;
+            if (staleTables.has('experience_items') || staleTables.has('settings')) {
+                throw new Error('Chưa tải đủ danh sách công ty để kiểm tra trùng tên. Hãy thử tải lại trước khi đổi tên hoặc thêm mục.');
+            }
+            const duplicate = Array.from(document.querySelectorAll('#experienceGrid .bento-card')).some(other => {
+                if ((cvKey && other.dataset.cvKey === cvKey) || (id && other.dataset.id === String(id))) return false;
+                return normalize(other.querySelector('h3').textContent) === normalize(value);
+            });
+            if (duplicate) throw new Error('Tên thương hiệu đã có trong phần kinh nghiệm. Vui lòng chọn tên khác.');
         }
         function resetLinkDraft() {
             state.editKey = null; state.file = null; state.previewUrl = ''; state.previewPath = '';
+            $('expLinkTitleEn').value = '';
             $('expLinkTitle').value = ''; $('expLinkUrl').value = ''; $('expLinkPreviewFile').value = ''; $('expLinkPreviewStatus').textContent = ''; $('btnAddExpLink').textContent = 'Thêm link';
         }
         function stageLink() {
             const title = $('expLinkTitle').value.trim(), rawUrl = $('expLinkUrl').value.trim();
-            if (!title && !rawUrl && !state.file && !state.editKey) return null;
-            if (!title || !rawUrl) throw new Error('Vui lòng nhập đủ tên và link dự án đang chỉnh sửa.');
-            return { title, url: validUrl(rawUrl, 'Link dự án') };
+            const title_en = $('expLinkTitleEn').value.trim();
+            if (!title && !title_en && !rawUrl && !state.file && !state.editKey) return null;
+            const existing = state.links.find(link => link.key === state.editKey);
+            if ((!title && (!existing || existing.title)) || !rawUrl) throw new Error('Vui lòng nhập đủ tên và link dự án đang chỉnh sửa.');
+            const url = validUrl(rawUrl, 'Link dự án');
+            return { title, title_en, url: existing?.url === rawUrl ? existing.url : url };
         }
         async function commitLink() {
             const draft = stageLink(); if (!draft) return;
@@ -307,14 +574,14 @@
             state.links.forEach((link, index) => {
                 const row = document.createElement('div'); row.className = 'admin-link-row'; row.dataset.key = link.key;
                 const copy = document.createElement('div'); copy.className = 'admin-link-copy';
-                const title = document.createElement('strong'); title.textContent = link.title;
+                const title = document.createElement('strong'); title.textContent = link.title || link.title_en || 'Link dự án';
                 const anchor = document.createElement('a'); anchor.textContent = link.url; const safe = P.safeUrl(link.url);
                 if (safe) { anchor.href = safe; anchor.target = '_blank'; anchor.rel = 'noopener noreferrer'; }
                 copy.append(title, anchor); row.appendChild(copy);
                 const actions = document.createElement('div'); actions.className = 'admin-link-actions';
                 function action(label, className, callback, disabled = false) {
                     const button = document.createElement('button'); button.type = 'button'; button.className = 'admin-item-btn ' + className; button.textContent = label;
-                    button.dataset.boundary = String(disabled); button.disabled = disabled || state.busy; button.setAttribute('aria-label', label + ' ' + link.title); button.onclick = callback; actions.appendChild(button);
+                    button.dataset.boundary = String(disabled); button.disabled = disabled || state.busy; button.setAttribute('aria-label', label + ' ' + title.textContent); button.onclick = callback; actions.appendChild(button);
                 }
                 action('↑', 'admin-item-up', () => { if (state.busy || index === 0) return; [state.links[index - 1], state.links[index]] = [link, state.links[index - 1]]; renderLinks(); }, index === 0);
                 action('↓', 'admin-item-down', () => { if (state.busy || index === state.links.length - 1) return; [state.links[index + 1], state.links[index]] = [link, state.links[index + 1]]; renderLinks(); }, index === state.links.length - 1);
@@ -325,13 +592,13 @@
                         if (state.editKey !== link.key && stageLink()) { state.busy = true; syncBusy(); await commitLink(); }
                         state.editKey = link.key; state.file = null; state.previewUrl = link.preview_image || ''; state.previewPath = link.uploadedPath || '';
                         $('expLinkTitle').value = link.title; $('expLinkUrl').value = link.url; $('expLinkPreviewFile').value = '';
+                        $('expLinkTitleEn').value = link.title_en;
                         $('expLinkPreviewStatus').textContent = state.previewUrl ? 'Đã có ảnh xem trước.' : ''; $('btnAddExpLink').textContent = 'Cập nhật link';
                     } catch (error) { showToast(error.message, 'error'); }
                     finally { state.busy = false; syncBusy(); }
                 });
                 action('Xóa', 'admin-item-delete', () => {
                     if (state.busy) return;
-                    if (link.id) state.deleted.set(link.id, link);
                     state.links = state.links.filter(item => item !== link); if (state.editKey === link.key) resetLinkDraft(); renderLinks();
                 });
                 row.appendChild(actions); list.appendChild(row);
@@ -354,34 +621,87 @@
             state.loading = true; syncBusy(); $('expLinkPreviewStatus').textContent = 'Đang tải các link dự án...';
             (async () => {
                 try {
-                    const rows = await checked(sb.from('album_items').select('*').eq('experience_id', id).eq('type', 'text_link').order('sort_order'));
+                    original = originalExperience(id);
+                    // Load every link, including unavailable videos and duplicates hidden on the public page.
+                    const rows = await checked(sb.from('album_items').select('id,url,file_path,sort_order')
+                        .eq('experience_id', id).eq('type', 'text_link').order('sort_order').order('id'));
                     if (active !== state) return;
-                    state.links = (rows || []).map(row => {
-                        let metadata = {}; try { metadata = JSON.parse(row.file_path) || {}; } catch (_) { /* Legacy entries may contain a plain path. */ }
-                        return { id: row.id, key: 'id_' + row.id, title: String(metadata.title || 'Link dự án'), url: row.url || '', preview_image: storedMediaUrl(metadata.preview_image) };
+                    if (!Array.isArray(rows) || rows.some(row => !Number.isSafeInteger(row?.id)
+                        || typeof row.url !== 'string' || (row.file_path !== null && typeof row.file_path !== 'string')
+                        || (row.sort_order != null && !Number.isInteger(row.sort_order)))
+                        || new Set(rows.map(row => row.id)).size !== rows.length) {
+                        throw new Error('Danh sách dự án không đầy đủ hoặc không hợp lệ');
+                    }
+                    previousLinks = linkSnapshot(rows);
+                    state.links = previousLinks.map(row => {
+                        let metadata;
+                        try { metadata = JSON.parse(row.file_path); } catch (_) { /* Legacy paths are plain text. */ }
+                        if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) {
+                            metadata = row.file_path ? { legacy_file_path: row.file_path } : {};
+                        }
+                        const titles = P.projectTitles(row, metadata);
+                        return { id: row.id, key: 'id_' + row.id, title: titles.vi, title_en: titles.en,
+                            url: row.url || '', preview_image: storedMediaUrl(metadata.preview_image),
+                            original: row, metadata, titles };
                     });
                     state.loading = false; $('expLinkPreviewStatus').textContent = ''; renderLinks();
                 } catch (error) { if (active === state) $('expLinkPreviewStatus').textContent = 'Không tải được link: ' + error.message + '. Hãy đóng và mở lại cửa sổ.'; }
                 finally { if (active === state) syncBusy(); }
             })();
         }
-        saveHandler(state, async () => {
-            const data = { company: $('expCompany').value.trim(), year: $('expYear').value.trim(), role_vi: $('expRoleVi').value.trim(), role_en: $('expRoleEn').value.trim() };
-            if (!data.company || !data.role_vi) throw new Error('Vui lòng nhập tên thương hiệu và vai trò tiếng Việt.');
-            await commitLink(); for (const link of state.links) validUrl(link.url, 'Link dự án');
-            if (state.id) await checked(sb.from('experience_items').update(data).eq('id', state.id).select('id'), true, true);
-            else { data.sort_order = await nextOrder('experience_items'); const row = await checked(sb.from('experience_items').insert(data).select('id').single(), true, true, true); state.id = row.id; }
-            for (let i = 0; i < state.links.length; i++) {
-                const link = state.links[i], values = { type: 'text_link', url: link.url, file_path: JSON.stringify({ title: link.title, preview_image: link.preview_image || '' }), sort_order: i, category: 'all', experience_id: state.id };
-                if (link.id) await checked(sb.from('album_items').update(values).eq('id', link.id).select('id'), true, true);
-                else { const row = await checked(sb.from('album_items').insert(values).select('id').single(), true, true, true); link.id = row.id; }
-                // Retain successful IDs before any subsequent write can fail, so retries update them.
-                if (link.uploadedPath) { state.uploads.delete(link.uploadedPath); link.uploadedPath = ''; }
+        function linkFilePath(link) {
+            const { original: row, metadata = {}, titles } = link;
+            if (!row) return JSON.stringify({ title: link.title, title_en: link.title_en, preview_image: link.preview_image || '' });
+            const next = { ...metadata };
+            const titleChanged = link.title !== titles.vi || link.title_en !== titles.en;
+            // A different URL can stop matching the bundled captions. Preserve what the editor showed.
+            const destination = P.projectTitles({ ...row, url: link.url }, metadata);
+            if (titleChanged || destination.vi !== titles.vi || destination.en !== titles.en) {
+                next.title = link.title;
+                next.title_en = link.title_en;
+            } else if (!link.uploadedPath) {
+                return row.file_path;
             }
-            for (const [deletedId] of state.deleted) {
-                const rows = await checked(sb.from('album_items').delete().eq('id', deletedId).eq('experience_id', state.id).eq('type', 'text_link').select('id'), true, true);
-                if (!matchesIds(rows, [deletedId])) throw new Error('Chưa xác nhận được link dự án đã xóa.');
-                state.deleted.delete(deletedId);
+            if (link.uploadedPath) next.preview_image = link.preview_image;
+            return JSON.stringify(next);
+        }
+        saveHandler(state, async () => {
+            if (cvKey && state.reset) {
+                state.reset = false;
+                checkCompany({ cv_eyeplus: 'Eyeplus Media', cv_vfc: 'VFC' }[cvKey]);
+                return updateSettings([{ key: cvKey, value: '' }], state);
+            }
+            if (!$('expCompany').value.trim() || !$('expRoleVi').value.trim()) throw new Error('Vui lòng nhập tên thương hiệu và vai trò tiếng Việt.');
+            checkCompany($('expCompany').value);
+            await commitLink();
+            for (const link of state.links) validUrl(link.url, 'Link dự án');
+            const data = formValues();
+            if (cvKey) {
+                if (JSON.stringify(data) === JSON.stringify(initial)) return false;
+                await updateSettings([{ key: cvKey, value: JSON.stringify({ ...cvSource, ...data }) }], state);
+            } else {
+                const changes = Object.fromEntries(Object.entries(data).filter(([key, value]) => !original || initial[key] !== value));
+                // A rename or role edit can disable the legacy caption mapping. Keep its other displayed fields.
+                if (original?.role_vi === 'Video Creator' && original.role_en === 'Video Creator'
+                    && ('company' in changes || 'role_vi' in changes || 'role_en' in changes || changes.year === '2024 - 2025')) {
+                    for (const [key, value] of Object.entries(data)) {
+                        if (initial[key] !== String(original[key] ?? '').trim()) changes[key] = value;
+                    }
+                }
+                const reordered = previousLinks.length !== state.links.length ||
+                    state.links.some((link, index) => link.id !== previousLinks[index].id);
+                const nextLinks = state.links.map((link, index) => ({
+                    id: link.id ?? null, url: link.url, file_path: linkFilePath(link),
+                    sort_order: reordered ? index : link.original.sort_order
+                }));
+                if (!Object.keys(changes).length && JSON.stringify(previousLinks) === JSON.stringify(nextLinks)) return false;
+                await commitEdit('save_portfolio_experience', {
+                    p_action: 'save', p_original: original, p_links: previousLinks, p_changes: changes, p_next_links: nextLinks
+                }, state);
+            }
+            for (const link of state.links) {
+                state.uploads.delete(link.uploadedPath);
+                sessionUploads.delete(link.uploadedPath);
             }
         });
     }
@@ -390,97 +710,97 @@
         const expected = new Set(ids.map(String));
         return rows.every(row => row?.id != null && expected.delete(String(row.id)));
     }
-    async function restoreChildren(id, ids) {
-        if (!ids.length) return;
-        // Do not overwrite links or photos that have since moved to another experience.
-        try {
-            const rows = await checked(sb.from('album_items').update({ experience_id: id })
-                .in('id', ids).is('experience_id', null).select('id'));
-            if (matchesIds(rows, ids)) return;
-        } catch (_) { /* A lost response or a partial detach needs a read-back. */ }
-        const current = await checked(sb.from('album_items').select('id').eq('experience_id', id).in('id', ids));
-        if (!matchesIds(current, ids)) throw new Error('Chưa khôi phục đủ liên kết album.');
-    }
     async function deleteExperience(element) {
         const id = element.dataset.id;
         if (!id || !window.confirm('Xóa mốc kinh nghiệm và các link dự án? Ảnh/video trong album sẽ được giữ lại.')) return;
         await pageAction(async () => {
-            const readParent = () => checked(sb.from('experience_items').select('id').eq('id', id));
-            if (!matchesIds(await readParent(), [id])) throw new Error('Không tìm thấy kinh nghiệm. Hãy tải lại trang.');
-            const children = await checked(sb.from('album_items').select('id,type').eq('experience_id', id));
-            if (!Array.isArray(children)) throw new Error('Không đọc được danh sách liên kết album.');
-            const ids = children.map(row => row.id);
-            let deletingParent = false;
-            try {
-                if (ids.length) {
-                    const detached = await checked(sb.from('album_items').update({ experience_id: null })
-                        .eq('experience_id', id).in('id', ids).select('id'));
-                    if (!matchesIds(detached, ids)) throw new Error('Chưa tách đủ liên kết album.');
-                }
-                // A server row limit or a concurrent addition can leave children outside the snapshot.
-                const remaining = await checked(sb.from('album_items').select('id').eq('experience_id', id).limit(1));
-                if (!matchesIds(remaining, [])) throw new Error('Danh sách album đã thay đổi. Hãy kiểm tra lại.');
-                deletingParent = true;
-                const deleted = await checked(sb.from('experience_items').delete().eq('id', id).select('id'));
-                if (!matchesIds(deleted, [id])) throw new Error('Chưa xác nhận đúng kinh nghiệm đã xóa.');
-            } catch (error) {
-                // A lost DELETE response may mean the parent is already gone. Do not replay it.
-                let parentGone = false;
-                try {
-                    if (deletingParent && !error.definite) {
-                        const current = await readParent();
-                        parentGone = matchesIds(current, []);
-                        if (!parentGone && !matchesIds(current, [id])) throw new Error('Không xác định được trạng thái kinh nghiệm.');
-                    }
-                    if (!parentGone) await restoreChildren(id, ids);
-                } catch (recoveryError) {
-                    await refresh();
-                    throw new Error('Cần kiểm tra lại kinh nghiệm và liên kết album. ' + recoveryError.message);
-                }
-                if (!parentGone) { await refresh(); throw error; }
-            }
-            const links = children.filter(row => row.type === 'text_link').map(row => row.id);
-            if (links.length) {
-                try {
-                    const removed = await checked(sb.from('album_items').delete().in('id', links)
-                        .eq('type', 'text_link').is('experience_id', null).select('id'));
-                    if (!matchesIds(removed, links)) throw new Error('Chưa xác nhận đủ link đã xóa.');
-                } catch (error) {
-                    await refresh();
-                    throw new Error('Đã xóa kinh nghiệm nhưng cần kiểm tra lại các link cũ. ' + error.message);
-                }
-            }
+            const links = loadedRows('project_links').filter(row => String(row.experience_id) === id);
+            await commitEdit('save_portfolio_experience', {
+                p_action: 'delete', p_original: originalExperience(id), p_links: linkSnapshot(links),
+                p_changes: {}, p_next_links: []
+            });
             if (await refresh()) showToast('Đã xóa kinh nghiệm.');
         });
     }
+    const albumFields = ['type', 'file_path', 'url'];
+    const albumColumns = 'id,' + albumFields.join(',');
+    function matchesAlbumItem(rows, expected) {
+        return Array.isArray(rows) && rows.length === 1 && rows[0]?.id != null
+            && (expected.id == null || String(rows[0].id) === String(expected.id))
+            && albumFields.every(key => rows[0][key] === expected[key]);
+    }
     async function deleteAlbumItem(element) {
-        if (!element.dataset.id || !window.confirm('Xóa ảnh/video này? Hành động này không thể hoàn tác.')) return;
+        const id = element.dataset.id;
+        if (!id || !window.confirm('Gỡ ảnh/video này khỏi album? Tệp gốc vẫn được lưu và có thể truy cập bằng đường dẫn trực tiếp.')) return;
         await pageAction(async () => {
-            const removed = await checked(sb.from('album_items').delete().eq('id', element.dataset.id).select('id'), true, true);
-            if (!matchesIds(removed, [element.dataset.id])) throw new Error('Chưa xác nhận đúng ảnh/video đã xóa. File gốc vẫn được giữ lại.');
+            const row = getLoadedRow('album_items', id);
+            if (!element.isConnected || row.id == null || row.type === 'text_link' || albumFields.some(key => row[key] === undefined)) throw conflict();
+            let query = sb.from('album_items').delete().eq('id', id);
+            for (const key of albumFields) query = row[key] === null ? query.is(key, null) : query.eq(key, row[key]);
+            try {
+                await checked(query.select(albumColumns), rows => matchesAlbumItem(rows, row), true);
+            } catch (error) {
+                if (error.uncertain) error.message = 'Chưa xác nhận được việc gỡ ảnh/video. Hãy kiểm tra album trước khi thử lại.';
+                throw error;
+            }
+            // Other entries (including CV cards and link previews) may use the same object.
             element.remove();
-            const path = element.dataset.filePath, clean = path && path !== 'undefined' ? await removeFiles([path]) : true;
-            if (await refresh() && clean) showToast('Đã xóa ảnh/video.');
+            if (await refresh()) showToast('Đã gỡ ảnh/video khỏi album. Tệp gốc vẫn được giữ lại.');
         });
+    }
+    async function insertAlbumItem(item) {
+        try {
+            await checked(sb.from('album_items').insert(item).select(albumColumns), rows => matchesAlbumItem(rows, item), true);
+            return 'saved';
+        } catch (error) {
+            if (error.definite) {
+                await removeFiles([item.file_path]);
+                throw error;
+            }
+        }
+        // Never delete the upload or replay an INSERT if its response could have been lost.
+        try {
+            const rows = await checked(sb.from('album_items').select(albumColumns).eq('file_path', item.file_path));
+            if (matchesAlbumItem(rows, item)) return 'recovered';
+        } catch (_) { /* The caller will stop the batch and refresh the album. */ }
+        return 'unknown';
     }
     async function uploadMedia(fileList) {
         const files = Array.from(fileList); if (!files.length) return;
         await pageAction(async () => {
-            let uploaded = 0, order = await nextOrder('album_items'); const failures = [];
+            let uploaded = 0, order = await nextOrder('album_items'), warning = '';
+            const failures = [];
+            $('adminProgressFill').style.width = '0%';
+            $('adminProgressText').textContent = 'Đã xử lý 0/' + files.length + ' file';
             progress.style.display = 'flex';
             try {
                 for (let index = 0; index < files.length; index++) {
-                    const file = files[index]; let stored;
+                    const file = files[index];
                     try {
-                        stored = await upload(file, 'album', 'media');
-                        await checked(sb.from('album_items').insert({ type: file.type.startsWith('video/') ? 'video' : 'image', url: stored.url, file_path: stored.path, sort_order: order, category: 'all' }).select('id'), true, true);
-                        uploaded++; order++;
-                    } catch (error) { if (stored && !error.uncertain) await removeFiles([stored.path]); failures.push(file.name + ': ' + error.message); }
+                        const stored = await upload(file, 'album', 'media');
+                        const result = await insertAlbumItem({ type: file.type.startsWith('video/') ? 'video' : 'image',
+                            url: stored.url, file_path: stored.path, sort_order: order, category: 'all' });
+                        sessionUploads.delete(stored.path);
+                        if (result !== 'unknown') { uploaded++; order++; }
+                        if (result !== 'saved') {
+                            warning = result === 'recovered'
+                                ? 'Đã kiểm tra lại và xác nhận ' + file.name + ' có trong album.'
+                                : 'Chưa xác nhận được ' + file.name + '. Hãy kiểm tra album trước khi tải lại.';
+                            const remaining = files.length - index - 1;
+                            if (remaining) warning += ' Đã dừng, còn ' + remaining + ' tệp chưa xử lý.';
+                        }
+                    } catch (error) { failures.push(file.name + ': ' + error.message); }
                     $('adminProgressFill').style.width = Math.round((index + 1) / files.length * 100) + '%';
                     $('adminProgressText').textContent = 'Đã xử lý ' + (index + 1) + '/' + files.length + ' file';
+                    if (warning) break;
                 }
-                if (uploaded && !(await refresh())) return;
-                showToast('Đã tải ' + uploaded + '/' + files.length + ' file.' + (failures.length ? ' ' + failures.join('; ') : ''), failures.length ? 'error' : 'success');
+                if ((uploaded || warning) && !(await refresh())) {
+                    if (warning) showToast(warning + ' Chưa cập nhật được giao diện. Hãy tải lại trang.', 'error');
+                    return;
+                }
+                const summary = 'Đã xác nhận ' + uploaded + '/' + files.length + ' tệp trong album.';
+                const details = failures.length > 1 ? failures.length + ' tệp bị lỗi. ' + failures[0] : failures[0];
+                showToast([summary, warning, details].filter(Boolean).join(' '), uploaded < files.length ? 'error' : 'success');
             } finally { progress.style.display = 'none'; }
         });
     }
@@ -514,10 +834,21 @@
         button.onclick = e => { e.stopPropagation(); if (!working && !active) remove(); }; controls.appendChild(button); element.appendChild(controls);
     }
     async function persistOrder(grid, table) {
-        const items = [...grid.children].filter(item => item.dataset.id);
-        const results = await Promise.allSettled(items.map((item, index) => checked(sb.from(table).update({ sort_order: index }).eq('id', item.dataset.id).select('id'), true, true)));
-        const failed = results.find(result => result.status === 'rejected');
-        if (failed) { await refresh(); throw new Error('Chưa lưu đủ thứ tự. ' + failed.reason.message); }
+        const rows = loadedRows(table);
+        const ids = [...grid.children].filter(item => item.dataset.id).map(item => getLoadedRow(table, item.dataset.id).id);
+        try {
+            await commitEdit('reorder_portfolio_items', {
+                p_table: table, p_before: rows.map(row => ({ id: row.id, sort_order: row.sort_order ?? null })), p_ids: ids
+            });
+        } catch (error) {
+            if (!error.uncertain && !error.conflict) await refresh();
+            throw error;
+        }
+        if (!await refresh()) return;
+        const actual = [...grid.children].filter(item => item.dataset.id).map(item => item.dataset.id);
+        if (actual.length !== ids.length || actual.some((id, i) => id !== String(ids[i]))) {
+            throw new Error('Thứ tự hiển thị khác lần lưu vừa rồi. Hãy kiểm tra lại danh sách.');
+        }
         if (table === 'album_items') window.dispatchEvent(new Event('albumOrderChanged'));
         showToast('Đã lưu thứ tự.');
     }
@@ -552,17 +883,39 @@
                 if (!input.files.length) return; const file = input.files[0]; input.value = '';
                 pageAction(async () => {
                     let stored;
-                    try { stored = await upload(file, 'hero', 'image'); await updateSettings([{ key: 'hero_image_url', value: stored.url }]); }
-                    catch (error) { if (stored && !error.uncertain) await removeFiles([stored.path]); throw error; }
+                    try {
+                        stored = await upload(file, 'hero', 'image');
+                        await updateSettings([{ key: 'hero_image_url', value: stored.url }]);
+                        sessionUploads.delete(stored.path);
+                    } catch (error) {
+                        if (stored && !error.uncertain) await removeFiles([stored.path]);
+                        else if (stored) sessionUploads.delete(stored.path);
+                        throw error;
+                    }
                     if (await refresh()) showToast('Đã thay đổi ảnh đại diện.');
                 });
             }; input.click();
         });
         editButton(document.querySelector('.contact-container'), 'Chỉnh sửa thông tin liên hệ', 'edit', openContactEditor);
+        document.querySelectorAll('#experienceGrid [data-cv-key]').forEach(card => {
+            if (card.hidden) {
+                card.hidden = false;
+                const status = document.createElement('small');
+                status.textContent = card.dataset.cvDuplicate
+                    ? 'Đang ẩn vì trùng tên với một mục kinh nghiệm khác.'
+                    : 'Đang ẩn trên portfolio';
+                card.prepend(status);
+            }
+            editButton(card, 'Chỉnh sửa ' + card.querySelector('h3').textContent, 'edit', button => openExpEditor(null, card, button));
+        });
         setupGrid('experience', 'experienceGrid', '.bento-card[data-id]', 'experience_items', 'Thêm Kinh Nghiệm', button => openExpEditor(null, null, button), element => itemControls(element, button => openExpEditor(element.dataset.id, element, button), () => deleteExperience(element)));
         setupGrid('skills', 'skillsGrid', '.skill-card', 'skill_items', 'Thêm Kỹ Năng', button => openSkillEditor(null, null, button), element => itemControls(element, button => openSkillEditor(element.dataset.id, element, button), () => {
             if (!element.dataset.id || !window.confirm('Xóa kỹ năng này? Hành động này không thể hoàn tác.')) return;
-            pageAction(async () => { await checked(sb.from('skill_items').delete().eq('id', element.dataset.id).select('id'), true, true); if (await refresh()) showToast('Đã xóa kỹ năng.'); });
+            pageAction(async () => {
+                const original = getLoadedRow('skill_items', element.dataset.id);
+                await checked(matchSkill(sb.from('skill_items').delete(), original), confirmedSkill(original.id), true);
+                if (await refresh()) showToast('Đã xóa kỹ năng.');
+            });
         }));
         setupGrid('album', 'albumGrid', '.masonry-item', 'album_items', 'Thêm ảnh/video', () => {
             const input = document.createElement('input'); input.type = 'file'; input.multiple = true; input.accept = 'image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm,video/quicktime,video/ogg';

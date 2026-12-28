@@ -1,11 +1,12 @@
-// Shared configuration and small browser utilities; authentication stays in admin.html.
+// Shared configuration and small browser utilities.
 (function () {
     'use strict';
 
     const config = Object.freeze({
         supabaseUrl: 'https://ppzosahycxznuxeerfts.supabase.co',
         supabaseKey: 'sb_publishable_ff32PbO6HnaGMkqmEXP_WA_pPc4TMNn',
-        mediaBucket: 'media'
+        mediaBucket: 'media',
+        adminSessionKey: 'ngoc-portfolio-session'
     });
 
     // Read the static hero once, before language changes or saved settings replace it.
@@ -41,6 +42,19 @@
         } catch (_) {
             return '';
         }
+    }
+
+    // The bundled captions are tied to the original video, not tracking parameters.
+    // An explicit translation (including an intentionally empty one) takes precedence.
+    function projectTitles(row, metadata) {
+        const vi = typeof metadata?.title === 'string' ? metadata.title : '';
+        if (typeof metadata?.title_en === 'string') return { vi, en: metadata.title_en };
+        const original = window.PortfolioBackup?.project_links?.find(item => String(item.id) === String(row.id));
+        if (original?.titles && original.titles.source === vi) {
+            const url = safeUrl(row.url);
+            if (url && original.url === url.split(/[?#]/, 1)[0]) return { vi: original.titles.vi, en: original.titles.en };
+        }
+        return { vi, en: '' };
     }
 
     function escapeHtml(value) {
@@ -181,5 +195,5 @@
     new MutationObserver(() => { if (dialogs.length) syncBackground(); })
         .observe(document.body, { childList: true });
 
-    window.Portfolio = Object.freeze({ config, profile, profileSettings, safeUrl, escapeHtml, getLanguage, getPreference, setPreference, createDialog });
+    window.Portfolio = Object.freeze({ config, profile, profileSettings, safeUrl, projectTitles, escapeHtml, getLanguage, getPreference, setPreference, createDialog });
 })();

@@ -106,6 +106,17 @@ for (const edited of [false, true]) {
         await login(page);
         await expect(page.locator('#phoneItem')).toBeVisible();
         await expect(page.locator('#experienceGrid [data-source="cv"] .admin-item-controls')).toHaveCount(0);
+        await expect(page.locator('#experienceGrid [data-source="cv"] .admin-edit-btn')).toHaveCount(2);
+        await page.locator('[data-cv-key="cv_eyeplus"] .admin-edit-btn').click();
+        await expect(page.locator('#expYear')).toHaveValue('09/2026 – Nay');
+        await expect(page.locator('#expYearEn')).toHaveValue('09/2026 – Present');
+        await page.locator('#expLinksList .admin-item-edit').click();
+        await expect(page.locator('#expLinkUrl')).toHaveValue('https://www.tiktok.com/@eyeplus.xiuhonmukbang');
+        await page.locator('#adminModalClose').click();
+        await page.locator('[data-cv-key="cv_vfc"] .admin-edit-btn').click();
+        await expect(page.locator('#expCompany')).toHaveValue('VFC');
+        await expect(page.locator('#expRoleVi')).toHaveValue('Diễn viên phim truyền hình');
+        await page.locator('#adminModalClose').click();
         await expect(page.locator('#experienceGrid [data-id] .admin-item-edit')).toHaveCount(3);
         await expectCvLinks(page, overrides.cv_url || new URL(packagedCV, baseURL).href);
         await expectHero(page, 'en', profile);

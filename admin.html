@@ -2,125 +2,129 @@
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Admin - Hà Ngọc Portfolio</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Quản trị portfolio | Hà Ngọc</title>
     <meta name="robots" content="noindex, nofollow">
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="preload" href="vendor/outfit/files/outfit-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="vendor/outfit/index.css">
     <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
     <style>
-        * { box-sizing: border-box; margin: 0; padding: 0; }
+        * { box-sizing: border-box; }
         body {
-            font-family: 'Outfit Variable', sans-serif;
-            background: #fdf8f3;
-            display: flex;
-            justify-content: center;
-            align-items: center;
+            margin: 0;
             min-height: 100vh;
-            color: #2b2a2a;
+            min-height: 100svh;
+            padding: clamp(1rem, 4vw, 2rem);
+            display: grid;
+            place-items: center;
+            background: #fdf8f3;
+            color: #202d39;
+            font: 400 1rem/1.5 'Outfit Variable', sans-serif;
         }
-        .pin-container {
-            text-align: center;
+        main {
+            width: min(100%, 27rem);
+            min-width: 0;
+            padding: clamp(1.25rem, 5vw, 2.5rem);
             background: white;
-            padding: 3rem 2.5rem;
-            border-radius: 24px;
-            box-shadow: 0 10px 40px rgba(0,0,0,0.06);
-            max-width: 380px;
-            width: 90%;
-            animation: slideUp 0.5s ease;
+            border-radius: 1.5rem;
+            box-shadow: 0 1rem 3rem #324c6312;
+            overflow-wrap: anywhere;
         }
-        @keyframes slideUp {
-            from { opacity: 0; transform: translateY(20px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-        .pin-logo {
-            font-size: 2.2rem;
-            font-weight: 700;
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
             color: #32628d;
-            margin-bottom: 0.2rem;
+            font-weight: 800;
+            letter-spacing: 0.12em;
+            margin: 0;
+        }
+        .brand::after { content: ""; height: 2px; width: 2rem; background: #a7d0f6; }
+        h1 {
+            margin: 0.5rem 0 1.75rem;
+            font-size: clamp(1.5rem, 6vw, 1.875rem);
+            line-height: 1.25;
             letter-spacing: -0.02em;
         }
-        .pin-subtitle {
-            color: #666;
-            font-size: 0.8rem;
-            text-transform: uppercase;
-            letter-spacing: 0.15em;
-            margin-bottom: 2rem;
-        }
-        .pin-input {
+        label { display: block; font-weight: 600; margin-bottom: 0.375rem; }
+        button, input { color: inherit; font: inherit; }
+        input {
+            display: block;
             width: 100%;
-            padding: 1rem;
-            border: 2px solid #eee;
-            border-radius: 12px;
-            font-family: inherit;
-            font-size: 1.2rem;
-            text-align: center;
-            letter-spacing: 0.3em;
-            margin-bottom: 1rem;
-            transition: 0.3s;
-            color: #2b2a2a;
+            background: white;
+            border: 1px solid #8093a4;
+            border-radius: 0.75rem;
+            padding: 0.75rem 0.875rem;
         }
-        .pin-label { display: block; text-align: left; font-weight: 600; margin-bottom: 0.5rem; }
-        .pin-input:focus { outline: 3px solid #32628d; outline-offset: 2px; border-color: #32628d; }
-        .pin-btn {
+        .password-field { position: relative; }
+        #loginPassword { padding-right: 3.25rem; }
+        #loginPassword::-ms-reveal { display: none; }
+        button { cursor: pointer; border: 0; border-radius: 0.75rem; }
+        #togglePassword {
+            position: absolute;
+            right: 3px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 2.75rem;
+            height: 2.75rem;
+            background: transparent;
+            color: #32628d;
+        }
+        #togglePassword:hover { background: #e7f2fc; }
+        #togglePassword[aria-pressed="false"] .fa-eye-slash,
+        #togglePassword[aria-pressed="true"] .fa-eye { display: none; }
+        #loginSubmit {
             width: 100%;
-            padding: 1rem;
+            padding: 0.875rem;
             background: #a7d0f6;
-            color: #2b2a2a;
-            border: none;
-            border-radius: 12px;
-            font-family: inherit;
-            font-size: 1rem;
             font-weight: 700;
-            cursor: pointer;
-            transition: 0.3s;
+            margin-top: 1.5rem;
         }
-        .pin-btn:hover { background: #2b2a2a; color: white; }
-        .pin-btn:focus-visible { outline: 3px solid #32628d; outline-offset: 3px; }
-        .pin-error {
-            color: #a52a21;
-            font-size: 0.85rem;
-            margin-top: 1rem;
-            display: none;
+        #loginSubmit:enabled:hover { background: #32628d; color: white; }
+        #loginSubmit:disabled { cursor: default; background: #e2ecf5; color: #506475; }
+        #loginStatus {
+            margin: 0.75rem 0 0;
+            min-height: 1.5em;
+            color: #405b74;
+            font-size: 0.9375rem;
         }
-        @media (max-width: 380px) { .pin-container { padding: 2rem 1.25rem; } }
-        @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+        #loginStatus[data-state="error"], noscript { color: #a52a21; }
+        a {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            min-height: 2.75rem;
+            color: #32628d;
+            font-weight: 500;
+            text-decoration: none;
+        }
+        a:hover { text-decoration: underline; }
+        :focus-visible { outline: 3px solid #32628d; outline-offset: 3px; }
+        #togglePassword:focus-visible { outline-offset: -3px; }
     </style>
 </head>
 <body>
-    <div class="pin-container">
-        <h1 class="pin-logo">HÀ NGỌC</h1>
-        <p class="pin-subtitle">Quản trị viên</p>
-        <label class="pin-label" for="pinInput">Mã PIN</label>
-        <input type="password" class="pin-input" id="pinInput" placeholder="••••" autocomplete="off" inputmode="numeric" aria-describedby="pinError">
-        <button type="button" class="pin-btn" id="btnPin">
-            <i class="fas fa-arrow-right" aria-hidden="true"></i> Truy cập
-        </button>
-        <p class="pin-error" id="pinError" role="alert">
-            <i class="fas fa-exclamation-circle" aria-hidden="true"></i> Sai mã PIN!
-        </p>
-    </div>
-    <script>
-        const ADMIN_PIN = '1009';
-        const pinInput = document.getElementById('pinInput');
-        const btnPin = document.getElementById('btnPin');
-        const pinError = document.getElementById('pinError');
-
-        btnPin.addEventListener('click', checkPin);
-        pinInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') checkPin(); });
-        pinInput.focus();
-
-        function checkPin() {
-            if (pinInput.value === ADMIN_PIN) {
-                sessionStorage.setItem('adminMode', 'true');
-                window.location.href = '/';
-            } else {
-                pinError.style.display = 'block';
-                pinInput.style.borderColor = '#e74c3c';
-                setTimeout(() => { pinInput.style.borderColor = '#eee'; }, 1500);
-            }
-        }
-    </script>
+    <main>
+        <p class="brand">HÀ NGỌC</p>
+        <h1 id="loginTitle">Quản trị portfolio</h1>
+        <form id="ownerLogin" method="post" action="/admin" aria-labelledby="loginTitle">
+            <label for="loginPassword">Mật khẩu</label>
+            <div class="password-field">
+                <input id="loginPassword" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" required>
+                <button id="togglePassword" type="button" aria-controls="loginPassword" aria-label="Hiện mật khẩu" aria-pressed="false">
+                    <i class="fa-solid fa-eye" aria-hidden="true"></i>
+                    <i class="fa-solid fa-eye-slash" aria-hidden="true"></i>
+                </button>
+            </div>
+            <button id="loginSubmit" type="submit" disabled>Đăng nhập</button>
+            <p id="loginStatus" role="status" aria-live="polite" aria-atomic="true"></p>
+            <noscript>Vui lòng bật JavaScript để đăng nhập.</noscript>
+        </form>
+        <a href="/"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>Về trang chủ</a>
+    </main>
+    <script src="portfolio-core.js"></script>
+    <script src="vendor/supabase.min.js"></script>
+    <script src="admin-auth.js"></script>
 </body>
 </html>

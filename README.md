@@ -2,7 +2,13 @@
 
 Website HTML/CSS/JavaScript đọc nội dung từ Supabase và cho phép quản trị viên chỉnh sửa trực tiếp. Giao diện hỗ trợ tiếng Việt và tiếng Anh, chế độ sáng và tối.
 
-**Hồ sơ 2026** dùng bản PDF tại `Nguyen-Ha-Ngoc-CV.pdf`. Cả ba nút xem CV dùng đường dẫn `Nguyen-Ha-Ngoc-CV.pdf?v=20261227` để trình duyệt tải phiên bản mới. Bản này giữ trang `/admin` với PIN cũ và không cần cài đặt Auth, tạo bảng hay chạy SQL. PIN chỉ điều khiển giao diện chỉnh sửa trong trình duyệt.
+**Hồ sơ 2026** dùng bản PDF tại `Nguyen-Ha-Ngoc-CV.pdf`. Cả ba nút xem CV dùng đường dẫn `Nguyen-Ha-Ngoc-CV.pdf?v=20261227` để trình duyệt tải phiên bản mới.
+
+**Quản trị bằng một mật khẩu**
+
+Mở `/admin`, nhập mật khẩu và bấm **Đăng nhập**. Khi xong, chọn **Thoát**. Phiên được lưu trong tab hiện tại. Trang kiểm tra quyền với Supabase trước khi mở công cụ chỉnh sửa. Không có màn hình đăng ký hoặc chọn vai trò.
+
+**Trước lần phát hành đầu tiên có tính năng này**, làm theo [hướng dẫn thiết lập Supabase](supabase/README.md). Dùng mật khẩu mới vì mã PIN cũ từng nằm trong mã trang. Không đưa mật khẩu vào Git. Khi áp dụng SQL, trình chỉnh sửa phiên bản cũ sẽ mất quyền ghi. Hãy chuẩn bị sẵn bản build, kiểm tra bằng `npm run dev` trên máy rồi phát hành ngay sau khi xác nhận đăng nhập thành công.
 
 **Chạy trên máy**
 
@@ -22,7 +28,7 @@ npm run verify
 npm run test:browser
 ```
 
-`verify` kiểm tra cú pháp JavaScript/CSS, ID HTML và đường dẫn tài sản, chạy test Node với DOM và API giả lập, tạo `dist/` và đối chiếu từng tệp với danh sách phát hành.
+`verify` kiểm tra cú pháp JavaScript/CSS, ID HTML và đường dẫn tài sản, chạy test Node với DOM và API giả lập, kiểm tra quyền trên PostgreSQL cục bộ bằng PGlite, tạo `dist/` và đối chiếu từng tệp với danh sách phát hành.
 
 `test:browser` tự build lại rồi kiểm tra `dist/` trên cổng 4174. Test dùng Chrome trên Windows. Trên Linux/macOS cài Chromium bằng `npx playwright install chromium` trước khi chạy. GitHub Actions chạy cả hai nhóm kiểm tra.
 
@@ -46,16 +52,17 @@ Website chính thức ở [portfolio-ngoc.vercel.app](https://portfolio-ngoc.ver
 | `main.js` | Tải từng phần độc lập, render nội dung, ngôn ngữ/theme, menu và xem media |
 | `admin-mode.js` | Editor, lưu/xóa/sắp xếp và upload với kiểm tra lỗi |
 | `index.html`, `style.css` | Cấu trúc, responsive, trạng thái tải/lỗi/rỗng và giao diện |
-| `admin.html` | Trang nhập PIN hiện có |
+| `admin.html`, `admin-auth.js` | Đăng nhập bằng mật khẩu, kiểm tra phiên và đăng xuất |
+| `supabase/` | Thiết lập quyền đọc, ghi và kiểm thử cơ sở dữ liệu cục bộ |
 | `tests/` | Test hồi quy DOM/API và thao tác trình duyệt |
 | `scripts/` | Build, kiểm tra và máy chủ local |
 
 **Dữ liệu hiện có**
 
-- `settings`: các dòng `key`, `value` cho `intro_vi`, `intro_en`, `hero_subtitle`, `hero_image_url`, `contact_phone`, `contact_email`, `contact_fb`, `cv_url`.
+- `settings`: các dòng `key`, `value` cho `intro_vi`, `intro_en`, `hero_subtitle`, `hero_image_url`, `contact_phone`, `contact_email`, `contact_fb`, `cv_url` và hai mục kinh nghiệm `cv_eyeplus`, `cv_vfc`.
 - `experience_items`: `id`, `company`, `year`, `role_vi`, `role_en`, `sort_order`.
-- `skill_items`: `id`, `title_en`, `icon_class`, `desc_vi`, `desc_en`, `sort_order`.
-- `album_items`: `id`, `type`, `url`, `file_path`, `sort_order`, `category`, `experience_id`. Với `text_link`, `file_path` chứa JSON `{ "title": "...", "preview_image": "..." }`; với ảnh/video, trường này lưu đường dẫn object Storage.
+- `skill_items` lưu `id`, `title_vi`, `title_en`, `icon_class`, `desc_vi`, `desc_en`, `sort_order`. Khi thiết lập SQL lần đầu, hệ thống thêm cột `title_vi` nếu còn thiếu.
+- `album_items` lưu `id`, `type`, `url`, `file_path`, `sort_order`, `category`, `experience_id`. Với `text_link`, trường `file_path` có thể chứa JSON gồm `title`, `title_en`, `preview_image` và những thông tin bổ sung. Với ảnh hoặc video, trường này lưu đường dẫn tệp Storage.
 - Upload mới dùng bucket `media` trong `portfolio-core.js`. URL preview cũ ở bucket khác vẫn đọc được nếu tệp được phép truy cập.
 
 **Cập nhật hồ sơ**
@@ -66,17 +73,24 @@ Website chính thức ở [portfolio-ngoc.vercel.app](https://portfolio-ngoc.ver
 - Ảnh đại diện hiện tại dùng `hero-current.webp`. Album dùng bản xem trước khi URL gốc khớp với `album-photos.js`. Video trong lưới dùng ảnh bìa WebP và bản MP4 432 × 768 không có âm thanh. Người dùng bật chế độ giảm chuyển động hoặc tiết kiệm dữ liệu chỉ thấy ảnh bìa khi trình duyệt báo chế độ này. Khi bấm vào ảnh hoặc video, trang mở tệp gốc. Nếu lần đầu tải danh sách Album thất bại, trình xem dùng bản cục bộ và có thêm liên kết mở tệp gốc.
 - Khi thay hoặc gỡ nội dung Album, cập nhật `portfolio-backup.js`, các mục trong `album-photos.js`, tệp trong `album/` và danh sách phát hành trong `scripts/build.mjs` rồi dựng lại trang. URL mới vẫn dùng tệp gốc cho đến khi có bản xem trước khớp URL.
 - Phần Kinh nghiệm dùng chung một lưới thẻ cho công việc và dự án. Hai thẻ Eyeplus Media và VFC nằm trong `index.html`. Nếu Supabase có thẻ cùng tên, trang ưu tiên thẻ đó và các liên kết video theo ID. Với thứ tự ban đầu, SVM Media và SJC Trường Hoàng đứng trước các nhóm video. Khi sắp xếp lại các nhóm trong trình chỉnh sửa, trang dùng thứ tự đã lưu.
-- Tiêu đề tiếng Việt và tiếng Anh của 27 video nằm trong `project_links` ở `portfolio-backup.js`. Trang dùng cặp tiêu đề này khi ID, đường dẫn video (bỏ qua tham số chia sẻ) và tên gốc còn khớp. Khi đổi tên hoặc thay video trong trình chỉnh sửa, tên bạn lưu sẽ hiển thị ở cả hai ngôn ngữ. Để thêm bản dịch, cập nhật tên gốc, đường dẫn và hai tiêu đề tương ứng trong bản dự phòng.
+- Khi ID, đường dẫn và tiêu đề gốc vẫn khớp, portfolio và trang chỉnh sửa cùng hiển thị các tiêu đề song ngữ trong `portfolio-backup.js`. Khi chỉnh sửa liên kết, bạn có thể đặt tiêu đề riêng cho từng ngôn ngữ. Nếu bỏ trống tiếng Anh, cả hai ngôn ngữ dùng tiêu đề tiếng Việt.
 - Số lượt xem của 4 video SVM Media được đối chiếu trên TikTok ngày 25/12/2026. Trang lấy số liệu từ `svmViews` trong `main.js` theo ID video và chỉ hiện tổng khi có đủ 4 video khác nhau. Khi cập nhật, kiểm tra lại cả 4 video và thay số liệu, ngày hiển thị, CV và phiên bản đường dẫn PDF.
 - Trang và trình chỉnh sửa dùng phần giới thiệu tiếng Việt, tiếng Anh và chức danh đã lưu trong `settings`. Trong lúc chờ tải hoặc khi thiếu dữ liệu, trang dùng phần giới thiệu tiếng Việt và chức danh trong `index.html`, bản tiếng Anh trong `portfolio-core.js`. Khi sửa lời giới thiệu, cập nhật cả bản mặc định tương ứng để các nút bên dưới giữ nguyên vị trí khi dữ liệu tải xong. Hàm `profileSettings` chỉ thay đường dẫn PDF cũ bằng tệp CV đóng gói.
 - `projectDetails` và `skillDetails` trong `main.js` bổ sung nội dung theo CV cho các nhóm dự án và thẻ kỹ năng mặc định. Bản web không tự ghi lại dữ liệu khi tải trang. Trường năm trên thẻ dự án vẫn ẩn. Khi thiếu bản dịch, vai trò và mô tả kỹ năng hiển thị nội dung ở ngôn ngữ còn lại.
 
 **Chỉnh sửa nội dung**
 
-Editor giữ ID khi sửa link dự án. Sau khi lưu, các thẻ bị khóa đến khi đọc lại dữ liệu. Nếu một mục chưa tải lại được, bấm **Thử lại** ở mục đó trước khi sửa tiếp. Nếu mất phản hồi khi tạo bản ghi, tải lại trang để đối chiếu trước khi tạo lại. Khi đổi thứ tự album thành công, trình xem ảnh cập nhật thứ tự ngay.
+Trên thẻ **Eyeplus Media** hoặc **VFC**, bấm biểu tượng bút để sửa tên, thời gian, vai trò và liên kết. Mỗi thẻ lưu riêng trong `settings`. Chọn **Ẩn mục này trên portfolio** để ẩn khi khách xem. Trong trang quản trị, thẻ vẫn hiện để có thể bật lại. **Khôi phục nội dung ban đầu** đưa riêng thẻ đó về nội dung có sẵn trong `index.html`. Dữ liệu ẩn vẫn là dữ liệu công khai và trang có thể hiện bản mặc định khi mất kết nối. Việc sửa trên web không thay đổi tệp CV PDF.
 
-Xóa một nhóm dự án sẽ giữ ảnh/video trong album. Nếu mất phản hồi, trang cố gắng đối chiếu lại bản ghi và khôi phục liên kết khi có thể. Lưu hoặc xóa nhiều bản ghi vẫn gồm nhiều yêu cầu riêng, nên khi có lỗi cần kiểm tra kết quả trước khi tiếp tục.
+- Khi lưu thông tin liên hệ hoặc giới thiệu, trang chỉ gửi những trường đã thay đổi. Nếu một tab khác đã sửa cùng trường, thao tác bị chặn. Đóng cửa sổ chỉnh sửa để đọc lại trước khi tiếp tục.
+- Nếu phiên hết hạn khi đang sửa, bạn có thể sao chép nội dung đang nhập trước khi đóng cửa sổ và đăng nhập lại. Bản nháp này chỉ tồn tại trên màn hình hiện tại. Nút **Thoát** ở tab khác không làm mất phần đang nhập.
+- Khi trùng tên công ty, trang công khai ưu tiên thẻ dự án. Trong chế độ quản trị, thẻ Eyeplus hoặc VFC bị trùng vẫn có nút sửa và thông báo lý do bị ẩn. Nếu danh sách công ty chưa tải đủ, hãy tải lại mục bị lỗi trước khi đổi tên hoặc thêm mới.
+- Tên công ty, vai trò và danh sách liên kết của một mục kinh nghiệm được lưu trong một giao dịch. Xóa kinh nghiệm cũng xóa các liên kết dự án của mục đó và giữ lại ảnh, video. Việc sắp xếp mỗi danh sách thực hiện trong một giao dịch riêng.
+- Nút **Lưu** bị khóa khi chưa xác định được kết quả ghi. Đóng cửa sổ để tải lại và kiểm tra dữ liệu trước khi tạo lại mục. Nếu một phần tải lại thất bại, dùng **Thử lại** tại phần đó.
+- Chọn PDF để tải bản nháp lên Storage rồi bấm **Lưu** để thay cả ba liên kết CV. Trang kiểm tra kích thước, chữ ký đầu tệp và dấu kết thúc PDF. Vẫn cần mở CV để kiểm tra nội dung và bố cục. Thay tệp không xóa PDF cũ.
+- Gỡ ảnh hoặc video khỏi album vẫn giữ tệp gốc trong Storage để tránh làm hỏng mục khác dùng chung tệp. Tệp vẫn có thể được mở bằng đường dẫn trực tiếp. Chỉ những bản nháp vừa tải trong phiên hiện tại mới được dọn tự động. Khi dọn thất bại, dùng **Dọn file chờ** trước khi đóng tab.
+- Tải nhiều tệp xử lý từng tệp riêng. Khi mất phản hồi ghi, trang đối chiếu đường dẫn vừa tạo, dừng lô và tải lại album. Kiểm tra các tệp đã xuất hiện trước khi tiếp tục. Có thể còn tệp chưa được sử dụng trên Storage do việc tải tệp và ghi dữ liệu diễn ra riêng.
 
-Việc thay đổi DB và dọn file Storage là các bước riêng; lỗi dọn file cần được báo rõ và xử lý lại. Các test mô phỏng lỗi từng bước để tránh xóa file khi bản ghi chưa được xóa thành công. Không có transaction chung giữa DB và Storage trong ứng dụng này.
+Bộ kiểm thử `tests/browser/admin-transactions.spec.js` kết nối thao tác thật trên Chrome với các hàm SQL trong PGlite. Supabase Auth, dịch vụ chuyển tiếp yêu cầu và Storage được mô phỏng. Các kiểm thử này không xác nhận cấu hình Supabase đang chạy.
 
 Tài sản gốc trong `source/` được giữ lại. Báo cáo `AUDIT_REPORT.vi.md` lưu kết quả kiểm tra của phiên bản cũ.
