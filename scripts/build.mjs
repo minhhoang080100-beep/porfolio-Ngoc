@@ -8,7 +8,7 @@ export const output = path.join(root, 'dist');
 export const siteFiles = [
     'index.html', 'admin.html', 'style.css', 'portfolio-core.js', 'main.js', 'admin-auth.js', 'admin-mode.js',
     'favicon.svg', 'og-image.jpg', 'Nguyen-Ha-Ngoc-CV.pdf', 'source/Lọc source/1.jpg',
-    'portfolio-backup.js', 'album-photos.js', 'hero-current.webp',
+    'portfolio-backup.js', 'album-photos.js', 'hero-current.webp', 'share-card.mjs',
     ...[3, 4, 5].flatMap(id => ['album/video-' + id + '.webp', 'album/video-' + id + '.mp4']),
     ...[1, 9, 13, 14, 15, 16, 17, 19, 22, 26, 27, 28, 29, 36, 37, 38].map(id => 'album/' + id + '.webp')
 ];
@@ -23,6 +23,11 @@ export const publicFiles = {
     ...Object.fromEntries(siteFiles.map(file => [file, file])),
     ...fontFiles('outfit', '@fontsource-variable/outfit', [
         'index.css', 'LICENSE', 'files/outfit-latin-wght-normal.woff2', 'files/outfit-latin-ext-wght-normal.woff2'
+    ]),
+    ...fontFiles('be-vietnam-pro', '@fontsource/be-vietnam-pro', [
+        'LICENSE',
+        ...[500, 700].flatMap(weight => ['latin', 'vietnamese'].map(subset =>
+            `files/be-vietnam-pro-${subset}-${weight}-normal.woff2`))
     ]),
     ...fontFiles('fontawesome', '@fortawesome/fontawesome-free', [
         'css/all.min.css', 'LICENSE.txt',

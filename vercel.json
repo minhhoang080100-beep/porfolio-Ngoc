@@ -1,5 +1,11 @@
 {
   "cleanUrls": true,
   "buildCommand": "npm run build",
-  "outputDirectory": "dist"
+  "outputDirectory": "dist",
+  "functions": {
+    "api/share-cover.mjs": { "includeFiles": "og-image.jpg" }
+  },
+  "rewrites": [
+    { "source": "/share-cover.jpg", "destination": "/api/share-cover" }
+  ]
 }

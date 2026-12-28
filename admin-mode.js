@@ -31,7 +31,9 @@
     document.body.classList.add('admin-mode');
     const bar = document.createElement('div');
     bar.className = 'admin-bar';
-    bar.innerHTML = '<div class="admin-bar-left"><i class="fas fa-cog" aria-hidden="true"></i><span>Chế độ Quản trị</span></div><button class="admin-bar-exit" id="exitAdmin"><i class="fas fa-sign-out-alt" aria-hidden="true"></i> Thoát</button>';
+    bar.innerHTML = '<div class="admin-bar-left"><i class="fas fa-cog" aria-hidden="true"></i><span><span>Chế độ </span>Quản trị</span></div>' +
+        '<button class="admin-bar-exit" id="editShareCover"><i class="fas fa-share-nodes" aria-hidden="true"></i> Ảnh chia sẻ</button>' +
+        '<button class="admin-bar-exit" id="exitAdmin"><i class="fas fa-sign-out-alt" aria-hidden="true"></i> Thoát</button>';
     document.body.prepend(bar);
     const cleanupButton = document.createElement('button'); cleanupButton.id = 'cleanupUploads'; cleanupButton.className = 'admin-bar-exit'; bar.appendChild(cleanupButton);
     cleanupButton.onclick = () => pageAction(async () => { if (await removeFiles([...pendingCleanup])) showToast('Đã dọn các file chờ.'); });
@@ -66,7 +68,7 @@
                 return;
             }
             if (state) cleanupDraft(state);
-            if (state?.uncertain) pageAction(refresh);
+            if (state?.uncertain && !state.cover) pageAction(refresh);
             syncBusy();
         }
     });
@@ -79,6 +81,7 @@
         syncBusy();
     });
     $('adminModalClose').addEventListener('click', () => dialog.close());
+    $('editShareCover').addEventListener('click', openShareCover);
     overlay.addEventListener('click', e => { if (e.target === overlay) dialog.close(); });
     $('exitAdmin').addEventListener('click', async () => {
         if (working || active?.busy) return;
@@ -168,11 +171,11 @@
             el.setAttribute('aria-disabled', String(disabled));
         });
         sortables.forEach((sortable, grid) => sortable.option('disabled', busy || Boolean(active) || isStale(grid)));
-        $('adminModalSave').disabled = busy || Boolean(active?.loading || active?.uncertain);
+        $('adminModalSave').disabled = busy || Boolean(active?.loading || active?.uncertain || (active?.cover && !active.dirty));
         $('adminModalClose').disabled = Boolean(active?.busy);
         saveWarning.hidden = !active?.uncertain;
         overlay.querySelectorAll('input, textarea, select, .admin-modal-body button').forEach(el => {
-            const canCopy = active?.uncertain && el.matches('textarea, input:not([type="file"],[type="checkbox"])');
+            const canCopy = active?.uncertain && el.matches('textarea, input:not([type="file"],[type="checkbox"],[type="range"])');
             if (canCopy) el.readOnly = true;
             el.disabled = Boolean(active?.busy || active?.loading || (active?.uncertain && !canCopy)) || el.dataset.boundary === 'true';
         });
@@ -218,13 +221,14 @@
                 }
                 // Closing the dialog clears active. Keep old cards locked until the read finishes.
                 working = true; state.busy = false; dialog.close();
-                if (await refresh()) showToast('Đã lưu thành công!');
+                if (state.cover) showToast('Đã lưu ảnh chia sẻ. Zalo có thể vẫn hiển thị ảnh cũ một thời gian.');
+                else if (await refresh()) showToast('Đã lưu thành công!');
             }
             catch (error) {
                 if (error.conflict) state.uncertain = true;
                 if (state.uncertain && !state.expired) {
                     saveWarning.textContent = (error.conflict ? 'Nội dung đã được sửa ở nơi khác.' : 'Chưa xác nhận được kết quả lưu.')
-                        + ' Hãy sao chép phần cần giữ rồi đóng cửa sổ để tải lại dữ liệu.';
+                        + (state.cover ? ' Hãy đóng rồi mở lại mục Ảnh chia sẻ để kiểm tra.' : ' Hãy sao chép phần cần giữ rồi đóng cửa sổ để tải lại dữ liệu.');
                 }
                 showToast('Lỗi: ' + error.message, 'error');
             }
@@ -250,6 +254,119 @@
         if ((kind === 'image' && !image) || (kind === 'pdf' && !pdf) || (kind === 'media' && !image && !video)) throw new Error(kind === 'pdf' ? 'Vui lòng chọn file PDF.' : 'Hỗ trợ ảnh JPG, PNG, WebP, GIF, AVIF và video MP4, WebM, MOV, OGV.');
         const maxMB = video ? 250 : 20;
         if (file.size > maxMB * 1024 * 1024) throw new Error('File vượt quá dung lượng ' + maxMB + ' MB.');
+    }
+    // One owner-only Storage object. It is never part of the album or draft cleanup.
+    async function openShareCover() {
+        const state = beginEditor('Ảnh chia sẻ liên kết', `
+            <canvas id="shareCoverPreview" width="1200" height="630" role="img" aria-label="Xem trước ảnh chia sẻ"></canvas>
+            <p id="shareCoverStatus" class="admin-status" role="status">Đang tải ảnh chia sẻ…</p>
+            <div class="share-cover-actions">
+                <button type="button" id="shareCoverPick" class="admin-save-btn">Chọn ảnh</button>
+                <input type="file" id="shareCoverFile" accept="image/jpeg,image/png,image/webp" hidden>
+                <button type="button" id="shareCoverReset">Dùng ảnh mặc định</button>
+            </div>
+            <div id="shareCoverOptions" hidden>
+                <label for="shareCoverLayout">Bố cục</label>
+                <select id="shareCoverLayout" class="admin-input">
+                    <option value="portrait">Chân dung kèm tên và vai trò</option>
+                    <option value="full">Ảnh phủ toàn khung</option>
+                </select>
+                <label id="sharePositionLabel" for="sharePosition">Vị trí ảnh</label>
+                <input type="range" id="sharePosition" min="0" max="100" value="19">
+            </div>
+            <p class="share-cover-hint">Chỉ dùng khi chia sẻ link. Chọn ảnh JPG, PNG hoặc WebP tối đa 20 MB.</p>`, $('editShareCover'));
+        if (!state) return;
+        state.cover = true;
+        const canvas = $('shareCoverPreview'), status = $('shareCoverStatus'), file = $('shareCoverFile');
+        const layout = $('shareCoverLayout'), position = $('sharePosition'), options = $('shareCoverOptions');
+        const storage = sb.storage.from(bucket), path = 'share/portfolio.jpg';
+        let version, renderer, photo, original;
+        function message(text, error = false) {
+            status.textContent = text;
+            status.classList.toggle('error', error);
+        }
+        async function readVersion() {
+            const files = await checked(storage.list('share', { search: 'portfolio.jpg' }), Array.isArray);
+            const match = files.find(row => row.name === 'portfolio.jpg');
+            if (!match) return null;
+            if (!match.id || !match.updated_at) throw new Error('Không xác định được phiên bản ảnh.');
+            return match.id + ':' + match.updated_at;
+        }
+        function drawPhoto(reset) {
+            const template = layout.value === 'portrait';
+            const ratio = photo.naturalWidth / photo.naturalHeight;
+            const frame = (template ? 550 : 1200) / 630;
+            if (reset) position.value = ratio < frame ? '19' : '50';
+            position.hidden = $('sharePositionLabel').hidden = Math.abs(ratio - frame) < 0.001;
+            $('sharePositionLabel').textContent = ratio < frame ? 'Căn ảnh theo chiều dọc' : 'Căn ảnh theo chiều ngang';
+            renderer.drawCover(canvas, photo, template, position.valueAsNumber / 100);
+        }
+        async function prepare(source) {
+            state.loading = true;
+            message('Đang tải ảnh chia sẻ…');
+            syncBusy();
+            try {
+                if (!renderer) {
+                    renderer = await import('./share-card.mjs');
+                    version = await readVersion();
+                }
+                const custom = source === 'saved' && version;
+                const uploading = source instanceof File;
+                let sourceBlob = source;
+                if (uploading) {
+                    if (!/^image\/(jpeg|png|webp)$/.test(source.type)) throw new Error('Vui lòng chọn ảnh JPG, PNG hoặc WebP.');
+                    validateFile(source, 'image');
+                    await renderer.loadCoverFonts();
+                } else {
+                    const url = custom ? storage.getPublicUrl(path).data.publicUrl + '?v=' + encodeURIComponent(version) : '/og-image.jpg';
+                    const response = await fetch(url, { signal: AbortSignal.timeout(10000) });
+                    if (!response.ok) throw new Error('Không tải được ảnh. Hãy thử lại.');
+                    sourceBlob = await response.blob();
+                }
+                const image = new Image();
+                image.src = URL.createObjectURL(sourceBlob);
+                try { await image.decode(); }
+                catch { throw new Error('Không đọc được ảnh. Hãy chọn một tệp khác.'); }
+                finally { URL.revokeObjectURL(image.src); }
+                if (state !== active) return;
+                photo = image;
+                if (uploading) {
+                    layout.value = image.naturalWidth < image.naturalHeight ? 'portrait' : 'full';
+                    drawPhoto(true);
+                    options.hidden = false;
+                } else {
+                    renderer.drawCover(canvas, image, false, 0.5);
+                    original = sourceBlob;
+                    options.hidden = true;
+                }
+                state.dirty = uploading || (source === 'default' && Boolean(version));
+                message(state.dirty ? 'Bản xem trước · Bấm Lưu để áp dụng.' :
+                    (custom ? 'Ảnh đang dùng · 1200 × 630 px' : 'Ảnh mặc định · 1200 × 630 px'));
+            } catch (error) {
+                if (state === active) {
+                    const reason = version === undefined ? 'Không tải được thông tin ảnh. Hãy đóng rồi mở lại.' : error.message;
+                    message(reason + (state.dirty ? ' Bản nháp cũ vẫn được giữ.' : ''), true);
+                }
+            } finally {
+                state.loading = version === undefined;
+                if (state === active) syncBusy();
+            }
+        }
+        $('shareCoverPick').onclick = () => file.click();
+        file.onchange = () => { const selected = file.files[0]; file.value = ''; if (selected) prepare(selected); };
+        $('shareCoverReset').onclick = () => prepare('default');
+        layout.onchange = () => drawPhoto(true);
+        position.oninput = () => drawPhoto(false);
+        saveHandler(state, async () => {
+            if (!state.dirty) return false;
+            const blob = options.hidden ? original : await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.94));
+            if (blob?.type !== 'image/jpeg' || !blob.size || blob.size > 2 * 1024 * 1024) throw new Error('Không tạo được ảnh chia sẻ.');
+            if (await readVersion() !== version) throw conflict();
+            if (active !== state || state.expired) throw conflict();
+            await checked(storage.upload(path, blob, { contentType: 'image/jpeg', cacheControl: '0', upsert: Boolean(version) }),
+                data => data?.path === path && (!data.fullPath || data.fullPath === bucket + '/' + path), true);
+        });
+        await prepare('saved');
     }
     function readFilePart(blob) {
         return new Promise((resolve, reject) => {

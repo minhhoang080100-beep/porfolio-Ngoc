@@ -3,12 +3,14 @@ import fs from 'node:fs';
 import { stat } from 'node:fs/promises';
 import path from 'node:path';
 import { root, output, publicFiles } from './build.mjs';
+import shareCover from '../api/share-cover.mjs';
 
 const port = Number(process.env.PORT || 4173);
 const built = process.argv.includes('--dist');
 const directory = built ? output : root;
 const types = {
     '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
+    '.mjs': 'text/javascript; charset=utf-8',
     '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8',
     '.woff2': 'font/woff2', '.ttf': 'font/ttf',
     '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png',
@@ -17,7 +19,17 @@ const types = {
 const server = http.createServer(async (req, res) => {
     if (!['GET', 'HEAD'].includes(req.method)) { res.writeHead(405, { Allow: 'GET, HEAD' }).end(); return; }
     try {
-        const pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+        let pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+        if (pathname === '/share-cover.jpg') {
+            if (!built) {
+                const response = await shareCover.fetch(new Request('http://localhost/share-cover.jpg', { method: req.method }));
+                res.writeHead(response.status, Object.fromEntries(response.headers));
+                res.end(Buffer.from(await response.arrayBuffer()));
+                return;
+            }
+            // Browser tests use the bundled cover without a live Storage connection.
+            pathname = '/og-image.jpg';
+        }
         const resolved = path.resolve(directory, '.' + pathname);
         if (!resolved.startsWith(directory + path.sep) && resolved !== directory) { res.writeHead(403).end(); return; }
         let relative = path.relative(directory, resolved).split(path.sep).join('/');

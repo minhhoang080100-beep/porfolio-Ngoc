@@ -1184,6 +1184,7 @@ body.admin-mode .section, body.admin-mode .hero { scroll-margin-top: var(--admin
     align-items: center;
     gap: 8px;
     font-weight: 600;
+    margin-right: auto;
 }
 
 .admin-bar-exit {
@@ -1203,6 +1204,48 @@ body.admin-mode .section, body.admin-mode .hero { scroll-margin-top: var(--admin
 }
 
 .admin-bar-exit:hover { background: rgba(231,76,60,0.8); border-color: transparent; }
+#editShareCover { margin-right: 0.6rem; }
+#editShareCover:hover { background: #32628d; }
+.admin-modal:has(#shareCoverPreview) { max-height: 94dvh; }
+.admin-modal:has(#shareCoverPreview) :is(.admin-modal-header, .admin-modal-body, .admin-modal-footer) {
+    padding-block: 1rem;
+}
+#shareCoverPreview {
+    display: block;
+    width: 100%;
+    max-width: max(56dvh, 300px);
+    height: auto;
+    margin-inline: auto;
+    border-radius: 12px;
+    background: var(--bg-dark);
+    border: 1px solid var(--bg-dark);
+}
+#shareCoverStatus, .share-cover-hint { font-size: 0.9rem; }
+.share-cover-hint { color: var(--text-light); margin-top: 1rem; }
+.share-cover-actions { display: flex; align-items: center; gap: 0.5rem 1rem; flex-wrap: wrap; }
+#shareCoverPick { padding: 0.65rem 1.2rem; }
+#shareCoverReset {
+    min-height: 44px;
+    background: none;
+    color: var(--primary-ink);
+    border: none;
+    font-weight: 600;
+    cursor: pointer;
+    font-size: 0.9rem;
+}
+#shareCoverReset:hover { text-decoration: underline; }
+#shareCoverOptions { display: grid; gap: 0.35rem; margin-top: 1rem; font-size: 0.95rem; }
+#shareCoverLayout {
+    width: 100%;
+    min-width: 0;
+    padding: 0.5rem;
+    color: var(--text-color);
+    background: var(--bg-color);
+    border: 1px solid var(--bg-dark);
+    border-radius: 8px;
+}
+#sharePosition { width: 100%; min-height: 32px; accent-color: #32628d; }
+#sharePositionLabel { margin-top: 0.5rem; }
 
 /* Edit Button (Pen Icon) */
 .admin-edit-btn {
@@ -1786,6 +1829,7 @@ body.custom-cursor-enabled .admin-drag-handle[class]:active { cursor: grabbing !
     .admin-form-group .admin-input, .admin-form-group textarea { font-size: 1rem; }
     .admin-bar { padding: 0 0.75rem; }
     .admin-bar-left { font-size: 0.75rem; }
+    .admin-bar-left i { display: none; }
     .admin-bar-exit { padding: 6px 9px; }
     body.admin-mode:has(#cleanupUploads:not([hidden])) { --admin-bar-height: 88px; }
     .admin-bar:has(#cleanupUploads:not([hidden])) { height: 88px; padding-top: 6px; padding-bottom: 6px; flex-wrap: wrap; gap: 4px; }
@@ -1803,6 +1847,8 @@ body.custom-cursor-enabled .admin-drag-handle[class]:active { cursor: grabbing !
     .modal-download { left: max(8px, env(safe-area-inset-left, 0px)); top: max(10px, env(safe-area-inset-top, 0px)); }
 }
 @media (max-width: 480px) {
+    .admin-bar-left span span { display: none; }
+    .admin-bar-left i { display: block; font-size: 1rem; }
     .logo { font-size: 1.15rem; letter-spacing: 1px; }
     .nav-controls { gap: 0.15rem; }
     .hero { padding-top: 7rem; }
@@ -1814,6 +1860,10 @@ body.custom-cursor-enabled .admin-drag-handle[class]:active { cursor: grabbing !
     .section-title { font-size: 2rem; overflow-wrap: anywhere; }
     .bento-card { padding: 1.5rem; }
     .skills-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 360px) {
+    .admin-bar-left i, .admin-bar-exit i { display: none; }
+    .admin-bar-left { gap: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -40,6 +40,14 @@ Các bài kiểm thử trình duyệt chặn toàn bộ request tới Supabase v
 
 Website chính thức ở [portfolio-ngoc.vercel.app](https://portfolio-ngoc.vercel.app/). Tên dự án trong Vercel là `porfolio-ngoc`. Dùng tên miền có chữ **t** trong các đường dẫn chia sẻ, canonical và Open Graph.
 
+**Ảnh chia sẻ trên Zalo và mạng xã hội**
+
+Trong thanh quản trị, chọn **Ảnh chia sẻ** → **Chọn ảnh**. Mẫu chân dung có sẵn tên và vai trò. Với ảnh bìa đã thiết kế, chọn **Ảnh phủ toàn khung**. Kéo thanh căn ảnh để chọn phần muốn giữ và bấm **Lưu**. Chọn **Dùng ảnh mặc định** rồi **Lưu** để trở lại mẫu ban đầu. Đóng cửa sổ khi chưa lưu sẽ hủy bản nháp trên máy. Ảnh đại diện, nội dung album và CV được quản lý riêng.
+
+Ảnh mới là JPEG 1200 × 630 px trong tệp riêng `media/share/portfolio.jpg`. Lần lưu sau ghi đè tệp này. Trang kiểm tra phiên bản trước khi ghi, nên tránh lưu đồng thời từ hai tab. Chức năng này dùng quyền Storage của chủ trang, không cần thêm khóa vào bảng `settings`.
+
+HTML khai báo [ảnh chia sẻ](https://portfolio-ngoc.vercel.app/share-cover.jpg) cho Open Graph và Twitter. Vercel chuyển đường dẫn đó tới `api/share-cover.mjs`. Khi tệp riêng chưa có hoặc tải lỗi, hàm trả về `og-image.jpg` đóng gói cùng website. Vercel có thể giữ ảnh 30 giây và ứng dụng nhắn tin có thể giữ bản xem trước lâu hơn. Khi chạy máy chủ tĩnh chỉ có `dist/`, cần ánh xạ `/share-cover.jpg` tới ảnh mặc định hoặc triển khai cả hàm này.
+
 `vercel.json` cấu hình build bằng `npm run build` và xuất bản `dist/`, giữ clean URL `/admin`. Nếu dùng máy chủ tĩnh khác, cấu hình MIME cho ảnh, MP4, PDF và phông chữ WOFF2, TTF, đồng thời ánh xạ `/admin` sang `admin.html`. Trang chủ và trang chỉnh sửa tải Outfit và Font Awesome từ `vendor/` cùng tên miền. Bản build lấy phông chữ và giấy phép từ các gói đã khóa phiên bản trong `package-lock.json`.
 
 **Các phần chính**
