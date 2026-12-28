@@ -61,6 +61,7 @@ export function drawCover(canvas, image, template, position) {
     ctx.lineWidth = 9;
     ctx.lineCap = 'round';
     ctx.stroke(new Path2D('M 79 469 C 182 446 422 447 563 462 M 375 471 Q 464 463 541 473'));
-    line('Content Creator · KOC · VJ · Diễn viên', 500, 29, -0.45, blue, 76, 541, 551);
+    line('Content Creator · KOC', 500, 34, -0.45, blue, 76, 525, 546);
+    line('Creative Producer · VJ', 500, 34, -0.45, blue, 76, 570, 546);
     ctx.restore();
 }

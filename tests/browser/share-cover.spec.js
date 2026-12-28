@@ -7,10 +7,19 @@ const key = 'media/share/portfolio.jpg';
 
 test('the raw page advertises a public landscape JPEG without requiring JavaScript', async ({ page, request }) => {
     const html = await (await request.get('/')).text();
-    const image = await page.evaluate(source => new DOMParser().parseFromString(source, 'text/html')
-        .querySelector('meta[property="og:image"]').content, html);
-    expect(image).toBe('https://portfolio-ngoc.vercel.app/share-cover.jpg');
-    const response = await page.goto(new URL(image).pathname);
+    const preview = await page.evaluate(source => {
+        const doc = new DOMParser().parseFromString(source, 'text/html');
+        const meta = name => doc.querySelector(`meta[property="${name}"], meta[name="${name}"]`).content;
+        return { title: doc.title, social: meta('og:title'), description: meta('description'),
+            image: meta('og:image'), twitter: meta('twitter:image') };
+    }, html);
+    expect(preview.social).toBe(preview.title);
+    expect(preview.social).toContain('Creative Producer');
+    expect(preview.title + preview.description).not.toMatch(/diễn viên/i);
+    expect(preview.twitter).toBe(preview.image);
+    const image = new URL(preview.image);
+    expect(image.origin + image.pathname).toBe('https://portfolio-ngoc.vercel.app/share-cover.jpg');
+    const response = await page.goto(image.pathname + image.search);
     expect(response.status()).toBe(200);
     expect(response.headers()['content-type']).toContain('image/jpeg');
     await expect(page.locator('img')).toHaveJSProperty('naturalWidth', 1200);
